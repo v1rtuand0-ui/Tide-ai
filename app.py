@@ -52,6 +52,88 @@ def format_height(value):
     return f"{value:.3f} m"
 
 
+CHART_COLORS = {
+    "primary": "#3B6FE0",
+    "text": "#172033",
+    "muted": "#526078",
+    "grid": "#E8EBF0",
+    "surface": "#FFFFFF",
+}
+
+
+def style_figure(fig, height=400, unified_hover=True):
+    """Menerapkan gaya visual seragam pada grafik Plotly."""
+    fig.update_layout(
+        template="plotly_white",
+        height=height,
+        font=dict(
+            family="Inter, sans-serif",
+            size=13,
+            color=CHART_COLORS["text"],
+        ),
+        paper_bgcolor=CHART_COLORS["surface"],
+        plot_bgcolor=CHART_COLORS["surface"],
+        margin=dict(l=12, r=12, t=24, b=12),
+        hovermode="x unified" if unified_hover else "closest",
+        hoverlabel=dict(
+            bgcolor="#FFFFFF",
+            bordercolor=CHART_COLORS["grid"],
+            font=dict(
+                family="Inter, sans-serif",
+                size=13,
+                color=CHART_COLORS["text"],
+            ),
+            align="left",
+        ),
+        modebar=dict(
+            bgcolor="rgba(255,255,255,0.9)",
+            color=CHART_COLORS["muted"],
+            activecolor=CHART_COLORS["primary"],
+        ),
+        legend=dict(
+            orientation="h",
+            y=1.08,
+            x=0,
+        ),
+    )
+
+    fig.update_xaxes(
+        showgrid=False,
+        linecolor=CHART_COLORS["grid"],
+        tickfont=dict(color=CHART_COLORS["muted"]),
+        title_font=dict(color=CHART_COLORS["muted"]),
+        title_standoff=12,
+        automargin=True,
+    )
+
+    fig.update_yaxes(
+        gridcolor="#F0F2F6",
+        zeroline=False,
+        linecolor="rgba(0,0,0,0)",
+        tickfont=dict(color=CHART_COLORS["muted"]),
+        title_font=dict(color=CHART_COLORS["muted"]),
+        title_standoff=12,
+        automargin=True,
+    )
+
+    return fig
+
+
+PLOT_CONFIG = {
+    "displaylogo": False,
+    "displayModeBar": "hover",
+    "modeBarButtonsToRemove": [
+        "lasso2d",
+        "select2d",
+        "autoScale2d",
+    ],
+    "toImageButtonOptions": {
+        "format": "png",
+        "scale": 2,
+    },
+}
+
+
 load_css()
 
 LOCATIONS = ["Batam", "Karimun", "Natuna"]
@@ -141,8 +223,34 @@ with tab_overview:
 
     st.markdown("### Riwayat ketinggian air")
 
+    view_label = st.segmented_control(
+        "Rentang tampilan",
+        ["7 hari terakhir", "30 hari terakhir", "Semua data"],
+        default="7 hari terakhir",
+        key="history_view",
+    )
+
+    plot_df = series.sort_values("Date").copy()
+    latest_date = plot_df["Date"].max()
+
+    if view_label == "7 hari terakhir":
+        plot_df = plot_df[
+            plot_df["Date"] >= latest_date - pd.Timedelta(days=7)
+        ]
+    elif view_label == "30 hari terakhir":
+        plot_df = plot_df[
+            plot_df["Date"] >= latest_date - pd.Timedelta(days=30)
+        ]
+    else:
+        plot_df = (
+            plot_df.set_index("Date")["MSL"]
+            .resample("1h")
+            .mean()
+            .reset_index()
+        )
+
     history_chart = px.line(
-        series,
+        plot_df,
         x="Date",
         y="MSL",
         labels={
@@ -151,20 +259,28 @@ with tab_overview:
         },
     )
     history_chart.update_traces(
-        line=dict(color="#3B6FE0", width=1.5)
+        line=dict(color=CHART_COLORS["primary"], width=1.8),
+        hovertemplate="%{y:.2f} m<extra></extra>",
     )
-    history_chart.update_layout(
-        font=dict(family="Inter", color="#172033"),
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        xaxis=dict(gridcolor="#EEF0F4", linecolor="#E8EBF0"),
-        yaxis=dict(gridcolor="#EEF0F4", linecolor="#E8EBF0"),
-        height=390,
-        template="plotly_white",
-        margin=dict(l=10, r=10, t=25, b=10),
-        hovermode="x unified",
+    history_chart.update_layout(showlegend=False)
+    history_chart.update_xaxes(
+        tickformat="%d %b",
+        hoverformat="%d %b %Y, %H:%M",
     )
-    st.plotly_chart(history_chart, use_container_width=True, theme=None)
+    history_chart.add_hline(
+        y=0,
+        line_dash="dot",
+        line_color="#AAB2C0",
+        line_width=1,
+    )
+
+    style_figure(history_chart, height=390)
+    st.plotly_chart(
+        history_chart,
+        width="stretch",
+        theme=None,
+        config=PLOT_CONFIG,
+    )
 
     st.markdown("### Informasi dataset")
     info1, info2, info3 = st.columns(3)
@@ -216,25 +332,28 @@ with tab_prediction:
         },
     )
     prediction_chart.update_traces(
-        line=dict(color="#3B6FE0", width=2)
+        line=dict(color=CHART_COLORS["primary"], width=2),
+        hovertemplate="%{y:.3f} m<extra></extra>",
+    )
+    prediction_chart.update_layout(showlegend=False)
+    prediction_chart.update_xaxes(
+        tickformat="%d %b",
+        hoverformat="%d %b %Y, %H:%M",
     )
     prediction_chart.add_hline(
         y=0,
         line_dash="dot",
-        line_color="#9AA3B2",
+        line_color="#AAB2C0",
+        line_width=1,
     )
-    prediction_chart.update_layout(
-        font=dict(family="Inter", color="#172033"),
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        xaxis=dict(gridcolor="#EEF0F4", linecolor="#E8EBF0"),
-        yaxis=dict(gridcolor="#EEF0F4", linecolor="#E8EBF0"),
-        height=430,
-        template="plotly_white",
-        margin=dict(l=10, r=10, t=25, b=10),
-        hovermode="x unified",
+
+    style_figure(prediction_chart, height=430)
+    st.plotly_chart(
+        prediction_chart,
+        width="stretch",
+        theme=None,
+        config=PLOT_CONFIG,
     )
-    st.plotly_chart(prediction_chart, use_container_width=True, theme=None)
 
     st.markdown("### Ringkasan harian")
     st.dataframe(
@@ -276,11 +395,21 @@ with tab_explorer:
 
     if isinstance(date_range, tuple) and len(date_range) == 2:
         start_date, end_date = date_range
-        filtered = series[
-            series["Date"].dt.date.between(start_date, end_date)
-        ]
     else:
-        filtered = series.copy()
+        start_date = date_range
+        end_date = date_range
+
+    filtered = series[
+        series["Date"].dt.date.between(start_date, end_date)
+    ]
+
+    if start_date == end_date:
+        st.caption(f"Menampilkan data tanggal {start_date:%d %B %Y}.")
+    else:
+        st.caption(
+            f"Menampilkan data {start_date:%d %B %Y} "
+            f"sampai {end_date:%d %B %Y}."
+        )
 
     st.metric("Jumlah baris ditampilkan", f"{len(filtered):,}")
 
@@ -321,20 +450,25 @@ with tab_evaluation:
         results,
         x="Model",
         y="RMSE (m)",
-        color="Model",
+        color_discrete_sequence=[CHART_COLORS["primary"]],
         labels={"RMSE (m)": "RMSE (meter)"},
     )
-    metric_chart.update_layout(
-        font=dict(family="Inter", color="#172033"),
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        xaxis=dict(gridcolor="#EEF0F4", linecolor="#E8EBF0"),
-        yaxis=dict(gridcolor="#EEF0F4", linecolor="#E8EBF0"),
-        template="plotly_white",
-        showlegend=False,
-        height=350,
+    metric_chart.update_traces(
+        marker_line_width=0,
+        hovertemplate="%{x}<br>RMSE: %{y:.4f} m<extra></extra>",
     )
-    st.plotly_chart(metric_chart, use_container_width=True, theme=None)
+    metric_chart.update_layout(
+        showlegend=False,
+        bargap=0.45,
+    )
+
+    style_figure(metric_chart, height=350, unified_hover=False)
+    st.plotly_chart(
+        metric_chart,
+        width="stretch",
+        theme=None,
+        config=PLOT_CONFIG,
+    )
 
     st.caption(
         "Evaluasi menggunakan pembagian kronologis 80% data latih "

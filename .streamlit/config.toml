@@ -4,3 +4,9 @@ primaryColor = "#3B6FE0"
 backgroundColor = "#F5F6F8"
 secondaryBackgroundColor = "#FFFFFF"
 textColor = "#172033"
+
+[client]
+toolbarMode = "minimal"
+
+[server]
+runOnSave = true

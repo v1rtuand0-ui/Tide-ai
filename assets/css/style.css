@@ -218,3 +218,75 @@ div[role="radiogroup"] label * {
 .stDownloadButton > button:hover {
     background: #2D5FCB;
 }
+
+/* ===== TideCast AI: visual refinement ===== */
+:root {
+    --muted: #5B667A;
+}
+
+/* Layout utama */
+.block-container {
+    max-width: 1280px;
+    padding-top: 1.75rem;
+    padding-bottom: 3rem;
+}
+
+/* Metric cards */
+div[data-testid="stMetric"] {
+    min-height: 96px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(20, 35, 65, 0.04);
+}
+
+div[data-testid="stMetricLabel"] {
+    margin-bottom: 4px;
+}
+
+div[data-testid="stMetricLabel"] p,
+div[data-testid="stMetricLabel"] * {
+    font-size: 0.78rem !important;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted) !important;
+    white-space: normal;
+}
+
+div[data-testid="stMetricValue"],
+div[data-testid="stMetricValue"] > div {
+    font-size: clamp(1.1rem, 1.1vw + 0.6rem, 1.6rem) !important;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    word-break: break-word;
+}
+
+/* Sidebar */
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"],
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] * {
+    font-size: 0.8rem;
+    color: var(--muted) !important;
+}
+
+/* Sembunyikan elemen toolbar dan Deploy */
+.stAppDeployButton,
+[data-testid="stToolbar"] {
+    display: none !important;
+}
+
+/* Responsivitas */
+@media (max-width: 900px) {
+    .block-container {
+        padding-left: 1.2rem;
+        padding-right: 1.2rem;
+    }
+
+    div[data-testid="stMetric"] {
+        padding: 13px 14px;
+    }
+}
+/* ===== End visual refinement ===== */
