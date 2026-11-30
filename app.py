@@ -134,7 +134,7 @@ with tab_overview:
 
     col1, col2, col3, col4 = st.columns(4)
 
-    col1.metric("Data Historis", f"{len(series):,}", "baris")
+    col1.metric("Data Historis", f"{len(series):,} baris")
     col2.metric("Interval Data", "10 menit")
     col3.metric("RMSE Model", format_height(evaluation["rmse"]))
     col4.metric("R² Model", f"{evaluation['r2']:.4f}")
