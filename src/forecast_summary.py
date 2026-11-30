@@ -1,31 +1,54 @@
-﻿import pandas as pd
+import pandas as pd
+from scipy.signal import find_peaks
+
+VALUE_COLUMN = "Prediksi MSL (m)"
+EVENT_COLUMNS = ["Waktu", "Jenis", "Tinggi (m)"]
 
 
-def summarize_daily_tides(forecast: pd.DataFrame) -> pd.DataFrame:
-    required = {"Waktu", "Lokasi", "Prediksi MSL (m)"}
+def find_tide_extremes(
+    forecast: pd.DataFrame,
+    prominence: float = 0.02,
+) -> pd.DataFrame:
+    """Cari titik pasang (puncak) dan surut (lembah) pada hasil prediksi.
 
+    `prominence` (meter) mengabaikan riak kecil akibat pembulatan angka.
+    Mengembalikan DataFrame kolom: Waktu, Jenis ("Pasang"/"Surut"), Tinggi (m).
+    """
+
+    required = {"Waktu", VALUE_COLUMN}
     if not required.issubset(forecast.columns):
-        raise ValueError(
-            f"Kolom wajib tidak lengkap: {required}"
-        )
+        raise ValueError(f"Kolom wajib tidak lengkap: {required}")
 
-    df = forecast.copy()
-    df["Waktu"] = pd.to_datetime(df["Waktu"])
-    df["Tanggal"] = df["Waktu"].dt.date
+    data = (
+        forecast[["Waktu", VALUE_COLUMN]]
+        .dropna()
+        .assign(Waktu=lambda d: pd.to_datetime(d["Waktu"]))
+        .sort_values("Waktu")
+        .drop_duplicates("Waktu")
+        .reset_index(drop=True)
+    )
 
-    rows = []
+    if len(data) < 3:
+        return pd.DataFrame(columns=EVENT_COLUMNS)
 
-    for date, group in df.groupby("Tanggal"):
-        high = group.loc[group["Prediksi MSL (m)"].idxmax()]
-        low = group.loc[group["Prediksi MSL (m)"].idxmin()]
+    values = data[VALUE_COLUMN].to_numpy()
+    high_idx, _ = find_peaks(values, prominence=prominence)
+    low_idx, _ = find_peaks(-values, prominence=prominence)
 
-        rows.append({
-            "Tanggal": date,
-            "Lokasi": group["Lokasi"].iloc[0],
-            "Waktu Pasang Tertinggi": high["Waktu"],
-            "Ketinggian Pasang (m)": high["Prediksi MSL (m)"],
-            "Waktu Surut Terendah": low["Waktu"],
-            "Ketinggian Surut (m)": low["Prediksi MSL (m)"],
-        })
+    events = pd.concat(
+        [
+            pd.DataFrame({
+                "Waktu": data["Waktu"].iloc[high_idx].to_numpy(),
+                "Jenis": "Pasang",
+                "Tinggi (m)": values[high_idx],
+            }),
+            pd.DataFrame({
+                "Waktu": data["Waktu"].iloc[low_idx].to_numpy(),
+                "Jenis": "Surut",
+                "Tinggi (m)": values[low_idx],
+            }),
+        ],
+        ignore_index=True,
+    )
 
-    return pd.DataFrame(rows)
+    return events.sort_values("Waktu").reset_index(drop=True)[EVENT_COLUMNS]

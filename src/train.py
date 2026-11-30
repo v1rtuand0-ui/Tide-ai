@@ -1,6 +1,7 @@
-﻿from pathlib import Path
+from pathlib import Path
 
 import joblib
+import pandas as pd
 from sklearn.linear_model import Ridge
 
 from src.data_loader import load_all_locations
@@ -22,7 +23,7 @@ def train_final_models():
 
     for location, (series, high_low) in data.items():
         df = series[["Date", "MSL"]].copy()
-        df["Date"] = __import__("pandas").to_datetime(df["Date"])
+        df["Date"] = pd.to_datetime(df["Date"])
         df = df.sort_values("Date").reset_index(drop=True)
 
         results, _ = evaluate_harmonic_models(df)

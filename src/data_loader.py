@@ -1,8 +1,13 @@
-﻿from pathlib import Path
+from pathlib import Path
+
 import pandas as pd
 
-# Root folder yang berisi folder batam, karimun, dan natuna
-DATA_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+# Folder dataset dicari berurutan. Yang pertama ditemukan dipakai:
+#   1. <proyek>/data/          <- disarankan, ikut ter-deploy bersama proyek
+#   2. <folder induk proyek>/  <- lokasi lama (kompatibel dengan versi sebelumnya)
+DATA_DIRS = [PROJECT_ROOT / "data", PROJECT_ROOT.parent]
 
 LOCATION_FILES = {
     "Batam": {
@@ -20,6 +25,16 @@ LOCATION_FILES = {
 }
 
 
+def _find_file(relative_path: Path) -> Path:
+    for base in DATA_DIRS:
+        candidate = base / relative_path
+        if candidate.is_file():
+            return candidate
+
+    searched = ", ".join(str(base / relative_path) for base in DATA_DIRS)
+    raise FileNotFoundError(f"File dataset tidak ditemukan. Dicari di: {searched}")
+
+
 def load_location_data(location: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Load BMKG Data Series and Data HL for one location."""
 
@@ -30,15 +45,8 @@ def load_location_data(location: str) -> tuple[pd.DataFrame, pd.DataFrame]:
         )
 
     files = LOCATION_FILES[location]
-    series_path = DATA_ROOT / files["series"]
-    high_low_path = DATA_ROOT / files["high_low"]
-
-    for path in (series_path, high_low_path):
-        if not path.is_file():
-            raise FileNotFoundError(f"File dataset tidak ditemukan: {path}")
-
-    series = pd.read_csv(series_path)
-    high_low = pd.read_csv(high_low_path)
+    series = pd.read_csv(_find_file(files["series"]), encoding="utf-8-sig")
+    high_low = pd.read_csv(_find_file(files["high_low"]), encoding="utf-8-sig")
 
     required_series = {"Date", "EST", "MSL", "LAT"}
     required_high_low = {"Waktu", "Ketinggian (m)", "Jenis"}
@@ -76,9 +84,6 @@ def load_location_data(location: str) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def load_all_locations() -> dict:
-    """Load all locations and return them in a dictionary."""
+    """Load all locations (dipakai oleh src/train.py)."""
 
-    return {
-        location: load_location_data(location)
-        for location in LOCATION_FILES
-    }
+    return {location: load_location_data(location) for location in LOCATION_FILES}
