@@ -154,12 +154,17 @@ with tab_overview:
         line=dict(color="#3B6FE0", width=1.5)
     )
     history_chart.update_layout(
+        font=dict(family="Inter", color="#172033"),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        xaxis=dict(gridcolor="#EEF0F4", linecolor="#E8EBF0"),
+        yaxis=dict(gridcolor="#EEF0F4", linecolor="#E8EBF0"),
         height=390,
         template="plotly_white",
         margin=dict(l=10, r=10, t=25, b=10),
         hovermode="x unified",
     )
-    st.plotly_chart(history_chart, use_container_width=True)
+    st.plotly_chart(history_chart, use_container_width=True, theme=None)
 
     st.markdown("### Informasi dataset")
     info1, info2, info3 = st.columns(3)
@@ -219,12 +224,17 @@ with tab_prediction:
         line_color="#9AA3B2",
     )
     prediction_chart.update_layout(
+        font=dict(family="Inter", color="#172033"),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        xaxis=dict(gridcolor="#EEF0F4", linecolor="#E8EBF0"),
+        yaxis=dict(gridcolor="#EEF0F4", linecolor="#E8EBF0"),
         height=430,
         template="plotly_white",
         margin=dict(l=10, r=10, t=25, b=10),
         hovermode="x unified",
     )
-    st.plotly_chart(prediction_chart, use_container_width=True)
+    st.plotly_chart(prediction_chart, use_container_width=True, theme=None)
 
     st.markdown("### Ringkasan harian")
     st.dataframe(
@@ -315,11 +325,16 @@ with tab_evaluation:
         labels={"RMSE (m)": "RMSE (meter)"},
     )
     metric_chart.update_layout(
+        font=dict(family="Inter", color="#172033"),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        xaxis=dict(gridcolor="#EEF0F4", linecolor="#E8EBF0"),
+        yaxis=dict(gridcolor="#EEF0F4", linecolor="#E8EBF0"),
         template="plotly_white",
         showlegend=False,
         height=350,
     )
-    st.plotly_chart(metric_chart, use_container_width=True)
+    st.plotly_chart(metric_chart, use_container_width=True, theme=None)
 
     st.caption(
         "Evaluasi menggunakan pembagian kronologis 80% data latih "
