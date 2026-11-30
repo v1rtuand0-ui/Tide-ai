@@ -1,0 +1,128 @@
+﻿@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+    --primary: #3B6FE0;
+    --primary-light: #EEF3FF;
+    --teal: #0E9AA7;
+    --background: #F5F6F8;
+    --surface: #FFFFFF;
+    --text: #172033;
+    --muted: #758096;
+    --border: #E8EBF0;
+}
+
+html, body, [class*="css"] {
+    font-family: 'Inter', sans-serif;
+}
+
+.stApp {
+    background: var(--background);
+    color: var(--text);
+}
+
+.block-container {
+    max-width: 1440px;
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+}
+
+[data-testid="stSidebar"] {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+}
+
+h1, h2, h3 {
+    color: var(--text);
+    letter-spacing: -0.035em;
+}
+
+h1 {
+    font-weight: 800;
+}
+
+h2, h3 {
+    font-weight: 700;
+}
+
+p, label, span {
+    letter-spacing: -0.01em;
+}
+
+div[data-testid="stMetric"] {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    box-shadow: 0 2px 8px rgba(20, 35, 65, 0.025);
+}
+
+div[data-testid="stMetricLabel"] {
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+div[data-testid="stMetricValue"] {
+    color: var(--text);
+    font-weight: 750;
+}
+
+.stTabs [data-baseweb="tab-list"] {
+    gap: 22px;
+    border-bottom: 1px solid var(--border);
+}
+
+.stTabs [data-baseweb="tab"] {
+    height: 48px;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.stTabs [aria-selected="true"] {
+    color: var(--primary) !important;
+    border-bottom: 2px solid var(--primary) !important;
+}
+
+.stButton > button {
+    background: var(--primary);
+    color: white;
+    border: none;
+    border-radius: 9px;
+    padding: 0.55rem 1rem;
+    font-weight: 600;
+}
+
+.stButton > button:hover {
+    background: #2D5FCB;
+    color: white;
+    border: none;
+}
+
+div[data-testid="stSelectbox"] > div,
+div[data-testid="stDateInput"] > div {
+    border-radius: 9px;
+}
+
+div[data-testid="stDataFrame"] {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+div[data-testid="stAlert"] {
+    border-radius: 12px;
+}
+
+hr {
+    border-color: var(--border);
+}
+
+footer {
+    visibility: hidden;
+}
+
+#MainMenu {
+    visibility: hidden;
+}
