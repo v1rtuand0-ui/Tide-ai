@@ -1,4 +1,7 @@
-﻿from pathlib import Path
+from pathlib import Path
+import html
+
+from scipy.signal import find_peaks
 
 import streamlit as st
 import pandas as pd
@@ -134,6 +137,141 @@ PLOT_CONFIG = {
 }
 
 
+def find_next_extremes(forecast: pd.DataFrame, now: pd.Timestamp):
+    """Mendeteksi titik pasang dan surut lokal setelah waktu sekarang."""
+    data = forecast[["Waktu", "Prediksi MSL (m)"]].copy()
+    data["Waktu"] = pd.to_datetime(data["Waktu"])
+    data = data.sort_values("Waktu").drop_duplicates("Waktu")
+    data = data.set_index("Waktu")["Prediksi MSL (m)"].dropna()
+
+    if data.empty:
+        return data, data
+
+    now = pd.Timestamp(now)
+
+    if data.index.tz is None and now.tzinfo is not None:
+        now = now.tz_localize(None)
+    elif data.index.tz is not None and now.tzinfo is None:
+        now = now.tz_localize(data.index.tz)
+    elif data.index.tz is not None and now.tzinfo is not None:
+        now = now.tz_convert(data.index.tz)
+
+    data = data[data.index >= now]
+
+    if len(data) < 3:
+        return data.iloc[0:0], data.iloc[0:0]
+
+    values = data.to_numpy()
+    high_indices, _ = find_peaks(values)
+    low_indices, _ = find_peaks(-values)
+
+    highs = data.iloc[high_indices]
+    lows = data.iloc[low_indices]
+
+    return highs, lows
+
+
+def render_hero(
+    location: str,
+    highs: pd.Series,
+    lows: pd.Series,
+    day_range: float,
+):
+    """Menampilkan banner utama dan tiga ringkasan prediksi."""
+    def extreme_value(series):
+        if series.empty:
+            return "Belum tersedia", "Tidak ditemukan dalam periode prediksi"
+
+        timestamp = series.index[0]
+        value = series.iloc[0]
+
+        return (
+            f"{value:.3f} m",
+            timestamp.strftime("%d %b %Y ? %H:%M"),
+        )
+
+    high_value, high_time = extreme_value(highs)
+    low_value, low_time = extreme_value(lows)
+
+    location_safe = html.escape(str(location))
+
+    st.markdown(
+        f"""
+        <section class="hero">
+            <div class="hero-top">
+                <div>
+                    <h1>TideCast AI</h1>
+                    <p>
+                        Sistem prediksi pasang surut laut berbasis
+                        regresi harmonik untuk wilayah Kepulauan Riau.
+                    </p>
+                </div>
+                <div class="hero-badge">
+                    ? {location_safe}, Indonesia ? Data hingga 30 Nov 2026
+                </div>
+            </div>
+            <div class="hero-kpis">
+                <div class="hero-kpi">
+                    <div class="k-label">Pasang berikutnya</div>
+                    <div class="k-value">{high_value}</div>
+                    <div class="k-sub">{high_time}</div>
+                </div>
+                <div class="hero-kpi">
+                    <div class="k-label">Surut berikutnya</div>
+                    <div class="k-value">{low_value}</div>
+                    <div class="k-sub">{low_time}</div>
+                </div>
+                <div class="hero-kpi">
+                    <div class="k-label">Rentang prediksi 24 jam</div>
+                    <div class="k-value">{day_range:.3f} m</div>
+                    <div class="k-sub">Selisih maksimum dan minimum</div>
+                </div>
+            </div>
+        </section>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_agenda(highs: pd.Series, lows: pd.Series, date):
+    """Menampilkan jadwal titik pasang dan surut pada tanggal terpilih."""
+    events = []
+
+    for kind, series in (("high", highs), ("low", lows)):
+        for timestamp, value in series.items():
+            if timestamp.date() == date:
+                events.append((timestamp, kind, value))
+
+    events.sort(key=lambda item: item[0])
+
+    if not events:
+        st.caption("Belum ada titik pasang atau surut pada tanggal ini.")
+        return
+
+    for timestamp, kind, value in events:
+        if kind == "high":
+            label = "Pasang"
+            symbol = "?"
+        else:
+            label = "Surut"
+            symbol = "?"
+
+        st.markdown(
+            f"""
+            <div class="agenda-item">
+                <div class="agenda-icon {kind}">{symbol}</div>
+                <div class="agenda-main">
+                    <div class="t">{label}</div>
+                    <div class="s">{timestamp.strftime("%H:%M")} ?
+                        {timestamp.strftime("%d %b %Y")}</div>
+                </div>
+                <div class="agenda-val">{value:.3f} m</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+
 load_css()
 
 LOCATIONS = ["Batam", "Karimun", "Natuna"]
@@ -146,168 +284,260 @@ HORIZONS = {
 
 historical_data = get_historical_data()
 
+
 with st.sidebar:
-    st.markdown("# 🌊 TideCast AI")
-    st.caption("Intelligent Tide Prediction")
+    st.markdown(
+        """
+        <div class="side-brand">
+            <div class="side-logo">??</div>
+            <div>
+                <div class="side-name">TideCast AI</div>
+                <div class="side-tag">Intelligent Tide Prediction</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
     st.divider()
 
-    selected_location = st.selectbox(
-        "Lokasi pemantauan",
+    st.markdown(
+        '<div class="side-section">Lokasi pemantauan</div>',
+        unsafe_allow_html=True,
+    )
+    selected_location = st.radio(
+        "Pilih wilayah",
         LOCATIONS,
         index=0,
+        label_visibility="collapsed",
     )
 
     st.markdown("---")
-    st.caption("SUMBER DATA")
-    st.markdown("BMKG")
-    st.caption("30 September – 30 November 2026")
-    st.divider()
-    st.caption("TideCast AI · UMRAH")
-    st.caption("Versi 1.0")
+    st.markdown(
+        '<div class="side-section">Sumber data</div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        """
+        <div class="side-info">
+            <strong>BMKG</strong><br>
+            Periode: 30 September ? 30 November 2026<br>
+            Interval pengamatan: 10 menit
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-st.title("TideCast AI")
-st.markdown(
-    "Dashboard prediksi pasang surut laut berbasis "
-    "regresi harmonik untuk wilayah Kepulauan Riau."
+    st.divider()
+    st.caption("TideCast AI ? UMRAH")
+    st.caption("Artificial Intelligence Project ? Versi 1.0")
+
+
+# Prediksi satu hari digunakan untuk ringkasan pada hero.
+hero_forecast = get_forecast(selected_location, 1)
+hero_now = pd.Timestamp.now()
+
+hero_highs, hero_lows = find_next_extremes(
+    hero_forecast,
+    hero_now,
 )
 
-st.markdown(
-    f"""
-    <div style="
-        display:inline-flex;
-        align-items:center;
-        gap:8px;
-        background:#FFFFFF;
-        border:1px solid #E8EBF0;
-        border-radius:999px;
-        padding:8px 14px;
-        font-size:12px;
-        font-weight:600;
-        color:#526078;
-        margin-bottom:20px;
-    ">
-        <span style="color:#0E9AA7;">●</span>
-        {selected_location}, Indonesia
-        <span style="color:#A0A8B7;">|</span>
-        Data terakhir 30 November 2026
-    </div>
-    """,
-    unsafe_allow_html=True,
+hero_window = hero_forecast[
+    (hero_forecast["Waktu"] >= hero_now)
+    & (
+        hero_forecast["Waktu"]
+        < hero_now + pd.Timedelta(hours=24)
+    )
+]
+
+if hero_window.empty:
+    hero_day_range = 0.0
+else:
+    hero_day_range = (
+        hero_window["Prediksi MSL (m)"].max()
+        - hero_window["Prediksi MSL (m)"].min()
+    )
+
+render_hero(
+    selected_location,
+    hero_highs,
+    hero_lows,
+    hero_day_range,
 )
 
 tab_overview, tab_prediction, tab_explorer, tab_evaluation, tab_about = st.tabs(
     [
-        "Overview",
-        "Tide Prediction",
-        "Data Explorer",
-        "Model Evaluation",
-        "About",
+        "?? Ringkasan",
+        "?? Prediksi",
+        "??? Eksplorasi Data",
+        "?? Evaluasi Model",
+        "?? Tentang",
     ]
 )
 
 
-with tab_overview:
-    st.subheader("Overview")
-    st.write(f"Ringkasan data dan model untuk wilayah {selected_location}.")
 
+with tab_overview:
     series, high_low = historical_data[selected_location]
     artifact = load_model(selected_location)
     evaluation = artifact["evaluation"]
 
+    st.markdown(
+        f"Ringkasan kondisi data dan performa model untuk **{selected_location}**."
+    )
+
+    # KPI utama
     col1, col2, col3, col4 = st.columns(4)
 
-    col1.metric("Data Historis", f"{len(series):,} baris")
-    col2.metric("Interval Data", "10 menit")
-    col3.metric("RMSE Model", format_height(evaluation["rmse"]))
-    col4.metric("R² Model", f"{evaluation['r2']:.4f}")
+    col1.metric("Data historis", f"{len(series):,} baris")
+    col2.metric("Interval pengamatan", "10 menit")
+    col3.metric("RMSE model", format_height(evaluation["rmse"]))
+    col4.metric("R? model", f"{evaluation['r2']:.4f}")
 
-    st.markdown("### Riwayat ketinggian air")
+    st.markdown("")
 
-    view_label = st.segmented_control(
-        "Rentang tampilan",
-        ["7 hari terakhir", "30 hari terakhir", "Semua data"],
-        default="7 hari terakhir",
-        key="history_view",
-    )
+    # Grafik historis dan informasi dataset
+    chart_col, info_col = st.columns([2.2, 1], gap="large")
 
-    plot_df = series.sort_values("Date").copy()
-    latest_date = plot_df["Date"].max()
+    with chart_col:
+        with st.container(border=True):
+            st.markdown(
+                '<p class="card-title">Riwayat ketinggian air</p>'
+                '<p class="card-sub">Perubahan muka air laut berdasarkan pengamatan BMKG</p>',
+                unsafe_allow_html=True,
+            )
 
-    if view_label == "7 hari terakhir":
-        plot_df = plot_df[
-            plot_df["Date"] >= latest_date - pd.Timedelta(days=7)
-        ]
-    elif view_label == "30 hari terakhir":
-        plot_df = plot_df[
-            plot_df["Date"] >= latest_date - pd.Timedelta(days=30)
-        ]
-    else:
-        plot_df = (
-            plot_df.set_index("Date")["MSL"]
-            .resample("1h")
-            .mean()
-            .reset_index()
-        )
+            view_label = st.segmented_control(
+                "Rentang tampilan",
+                ["7 hari terakhir", "30 hari terakhir", "Semua data"],
+                default="7 hari terakhir",
+                key="history_view",
+            )
 
-    history_chart = px.line(
-        plot_df,
-        x="Date",
-        y="MSL",
-        labels={
-            "Date": "Waktu",
-            "MSL": "Ketinggian air (m)",
-        },
-    )
-    history_chart.update_traces(
-        line=dict(color=CHART_COLORS["primary"], width=1.8),
-        hovertemplate="%{y:.2f} m<extra></extra>",
-    )
-    history_chart.update_layout(showlegend=False)
-    history_chart.update_xaxes(
-        tickformat="%d %b",
-        hoverformat="%d %b %Y, %H:%M",
-    )
-    history_chart.add_hline(
-        y=0,
-        line_dash="dot",
-        line_color="#AAB2C0",
-        line_width=1,
-    )
+            plot_df = series.sort_values("Date").copy()
+            latest_date = plot_df["Date"].max()
 
-    style_figure(history_chart, height=390)
-    st.plotly_chart(
-        history_chart,
-        width="stretch",
-        theme=None,
-        config=PLOT_CONFIG,
-    )
+            if view_label == "7 hari terakhir":
+                plot_df = plot_df[
+                    plot_df["Date"] >= latest_date - pd.Timedelta(days=7)
+                ]
+            elif view_label == "30 hari terakhir":
+                plot_df = plot_df[
+                    plot_df["Date"] >= latest_date - pd.Timedelta(days=30)
+                ]
+            else:
+                plot_df = (
+                    plot_df.set_index("Date")["MSL"]
+                    .resample("1h")
+                    .mean()
+                    .reset_index()
+                )
 
-    st.markdown("### Informasi dataset")
-    info1, info2, info3 = st.columns(3)
-    info1.metric("Tanggal awal", series["Date"].min().strftime("%d %b %Y"))
-    info2.metric("Tanggal akhir", series["Date"].max().strftime("%d %b %Y"))
-    info3.metric("Data pasang/surut", f"{len(high_low):,} kejadian")
+            history_chart = px.line(
+                plot_df,
+                x="Date",
+                y="MSL",
+                labels={
+                    "Date": "Waktu",
+                    "MSL": "Ketinggian air (m)",
+                },
+            )
+            history_chart.update_traces(
+                line=dict(color=CHART_COLORS["primary"], width=1.8),
+                hovertemplate="%{y:.2f} m<extra></extra>",
+            )
+            history_chart.update_layout(showlegend=False)
+            history_chart.update_xaxes(
+                tickformat="%d %b",
+                hoverformat="%d %b %Y, %H:%M",
+            )
+            history_chart.add_hline(
+                y=0,
+                line_dash="dot",
+                line_color="#AAB2C0",
+                line_width=1,
+            )
+
+            style_figure(history_chart, height=390)
+            st.plotly_chart(
+                history_chart,
+                width="stretch",
+                theme=None,
+                config=PLOT_CONFIG,
+            )
+
+            st.caption(
+                f"Menampilkan {len(plot_df):,} titik data pada rentang terpilih."
+            )
+
+    with info_col:
+        with st.container(border=True):
+            st.markdown(
+                '<p class="card-title">Informasi dataset</p>'
+                '<p class="card-sub">Detail pengamatan wilayah</p>',
+                unsafe_allow_html=True,
+            )
+
+            st.markdown("**Wilayah**")
+            st.write(selected_location)
+
+            st.divider()
+            st.markdown("**Periode pengamatan**")
+            st.write(
+                f"{series['Date'].min():%d %b %Y}"
+                f" ? {series['Date'].max():%d %b %Y}"
+            )
+
+            st.divider()
+            st.markdown("**Jumlah data historis**")
+            st.write(f"{len(series):,} baris")
+
+            st.divider()
+            st.markdown("**Data pasang dan surut**")
+            st.write(f"{len(high_low):,} kejadian")
+
+            st.divider()
+            st.markdown("**Sumber data**")
+            st.write("BMKG ? Interval 10 menit")
+
+            st.divider()
+            st.markdown("**Rentang ketinggian teramati**")
+            st.write(
+                f"{series['MSL'].min():.3f} ? "
+                f"{series['MSL'].max():.3f} m"
+            )
+
+
 
 
 with tab_prediction:
-    st.subheader("Tide Prediction")
-    st.write("Prediksi ketinggian air berdasarkan model empat komponen periodik.")
+    st.markdown(
+        "Perkiraan perubahan muka air laut berdasarkan model regresi harmonik."
+    )
 
-    horizon_label = st.radio(
+    horizon_label = st.segmented_control(
         "Periode prediksi",
         list(HORIZONS.keys()),
-        horizontal=True,
+        default="Besok",
+        key="prediction_horizon",
     )
-    days = HORIZONS[horizon_label]
 
+    if horizon_label is None:
+        horizon_label = "Besok"
+
+    days = HORIZONS[horizon_label]
     forecast = get_forecast(selected_location, days)
     summary = summarize_daily_tides(forecast)
 
+    now = pd.Timestamp.now()
+    highs, lows = find_next_extremes(forecast, now)
+
     st.caption(
-        f"Periode: {forecast['Waktu'].min():%d %B %Y %H:%M} "
+        f"Periode prediksi: {forecast['Waktu'].min():%d %B %Y %H:%M} "
         f"sampai {forecast['Waktu'].max():%d %B %Y %H:%M}"
     )
 
+    # KPI prediksi
     min_idx = forecast["Prediksi MSL (m)"].idxmin()
     max_idx = forecast["Prediksi MSL (m)"].idxmax()
 
@@ -315,60 +545,158 @@ with tab_prediction:
     col1.metric(
         "Prediksi tertinggi",
         format_height(forecast.loc[max_idx, "Prediksi MSL (m)"]),
+        forecast.loc[max_idx, "Waktu"].strftime("%d %b ? %H:%M"),
     )
     col2.metric(
         "Prediksi terendah",
         format_height(forecast.loc[min_idx, "Prediksi MSL (m)"]),
+        forecast.loc[min_idx, "Waktu"].strftime("%d %b ? %H:%M"),
     )
-    col3.metric("Jumlah titik", f"{len(forecast):,}")
+    col3.metric("Jumlah titik prediksi", f"{len(forecast):,}")
 
-    prediction_chart = px.line(
-        forecast,
-        x="Waktu",
-        y="Prediksi MSL (m)",
-        labels={
-            "Waktu": "Waktu",
-            "Prediksi MSL (m)": "Prediksi ketinggian (m)",
-        },
-    )
-    prediction_chart.update_traces(
-        line=dict(color=CHART_COLORS["primary"], width=2),
-        hovertemplate="%{y:.3f} m<extra></extra>",
-    )
-    prediction_chart.update_layout(showlegend=False)
-    prediction_chart.update_xaxes(
-        tickformat="%d %b",
-        hoverformat="%d %b %Y, %H:%M",
-    )
-    prediction_chart.add_hline(
-        y=0,
-        line_dash="dot",
-        line_color="#AAB2C0",
-        line_width=1,
-    )
+    st.markdown("")
 
-    style_figure(prediction_chart, height=430)
-    st.plotly_chart(
-        prediction_chart,
-        width="stretch",
-        theme=None,
-        config=PLOT_CONFIG,
-    )
+    chart_col, agenda_col = st.columns([2.2, 1], gap="large")
 
-    st.markdown("### Ringkasan harian")
-    st.dataframe(
-        summary,
-        use_container_width=True,
-        hide_index=True,
-    )
+    with chart_col:
+        with st.container(border=True):
+            st.markdown(
+                '<p class="card-title">Grafik prediksi pasang surut</p>'
+                '<p class="card-sub">Perubahan ketinggian air sepanjang periode terpilih</p>',
+                unsafe_allow_html=True,
+            )
 
-    csv = forecast.to_csv(index=False).encode("utf-8")
-    st.download_button(
-        "Unduh hasil prediksi CSV",
-        data=csv,
-        file_name=f"tidecast_{selected_location.lower()}_{days}_hari.csv",
-        mime="text/csv",
-    )
+            prediction_chart = px.line(
+                forecast,
+                x="Waktu",
+                y="Prediksi MSL (m)",
+                labels={
+                    "Waktu": "Waktu",
+                    "Prediksi MSL (m)": "Prediksi ketinggian (m)",
+                },
+            )
+            prediction_chart.update_traces(
+                line=dict(color=CHART_COLORS["primary"], width=2),
+                hovertemplate="%{y:.3f} m<extra></extra>",
+            )
+            prediction_chart.update_layout(showlegend=False)
+            prediction_chart.update_xaxes(
+                tickformat="%d %b",
+                hoverformat="%d %b %Y, %H:%M",
+            )
+            prediction_chart.add_hline(
+                y=0,
+                line_dash="dot",
+                line_color="#AAB2C0",
+                line_width=1,
+            )
+
+            if not highs.empty:
+                prediction_chart.add_trace(
+                    go.Scatter(
+                        x=highs.index,
+                        y=highs.values,
+                        mode="markers",
+                        name="Pasang",
+                        marker=dict(
+                            color="#0E9AA7",
+                            size=10,
+                            symbol="triangle-up",
+                        ),
+                        hovertemplate=(
+                            "Pasang<br>%{x|%d %b %Y, %H:%M}"
+                            "<br>%{y:.3f} m<extra></extra>"
+                        ),
+                    )
+                )
+
+            if not lows.empty:
+                prediction_chart.add_trace(
+                    go.Scatter(
+                        x=lows.index,
+                        y=lows.values,
+                        mode="markers",
+                        name="Surut",
+                        marker=dict(
+                            color="#E8833A",
+                            size=10,
+                            symbol="triangle-down",
+                        ),
+                        hovertemplate=(
+                            "Surut<br>%{x|%d %b %Y, %H:%M}"
+                            "<br>%{y:.3f} m<extra></extra>"
+                        ),
+                    )
+                )
+
+            style_figure(prediction_chart, height=420)
+            prediction_chart.update_layout(
+                showlegend=True,
+                legend=dict(
+                    orientation="h",
+                    yanchor="bottom",
+                    y=1.02,
+                    xanchor="right",
+                    x=1,
+                ),
+            )
+
+            st.plotly_chart(
+                prediction_chart,
+                width="stretch",
+                theme=None,
+                config=PLOT_CONFIG,
+            )
+
+    with agenda_col:
+        with st.container(border=True):
+            st.markdown(
+                '<p class="card-title">Agenda pasang surut</p>'
+                '<p class="card-sub">Waktu terjadinya titik ekstrem prediksi</p>',
+                unsafe_allow_html=True,
+            )
+
+            forecast_start = forecast["Waktu"].min().date()
+            forecast_end = forecast["Waktu"].max().date()
+            today = now.date()
+
+            agenda_default = min(
+                max(today, forecast_start),
+                forecast_end,
+            )
+
+            agenda_date = st.date_input(
+                "Pilih tanggal",
+                value=agenda_default,
+                min_value=forecast_start,
+                max_value=forecast_end,
+                key="prediction_agenda_date",
+            )
+
+            render_agenda(highs, lows, agenda_date)
+
+    st.markdown("")
+
+    with st.container(border=True):
+        st.markdown(
+            '<p class="card-title">Ringkasan harian</p>'
+            '<p class="card-sub">Rekap prediksi ketinggian air per hari</p>',
+            unsafe_allow_html=True,
+        )
+
+        st.dataframe(
+            summary,
+            width="stretch",
+            hide_index=True,
+        )
+
+        csv = forecast.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            "Unduh hasil prediksi CSV",
+            data=csv,
+            file_name=f"tidecast_{selected_location.lower()}_{days}_hari.csv",
+            mime="text/csv",
+        )
 
     st.info(
         "Prediksi merupakan estimasi model berdasarkan data hingga "
@@ -377,23 +705,33 @@ with tab_prediction:
     )
 
 
+
 with tab_explorer:
-    st.subheader("Data Explorer")
-    st.write("Jelajahi data historis pasang surut.")
+    st.markdown(
+        "Jelajahi dan unduh data pengamatan pasang surut berdasarkan wilayah dan tanggal."
+    )
 
     series, high_low = historical_data[selected_location]
 
     date_min = series["Date"].min().date()
     date_max = series["Date"].max().date()
 
-    date_range = st.date_input(
-        "Rentang tanggal",
-        value=(date_min, date_max),
-        min_value=date_min,
-        max_value=date_max,
-    )
+    with st.container(border=True):
+        st.markdown(
+            '<p class="card-title">Filter data historis</p>'
+            '<p class="card-sub">Tentukan periode pengamatan yang ingin ditampilkan</p>',
+            unsafe_allow_html=True,
+        )
 
-    if isinstance(date_range, tuple) and len(date_range) == 2:
+        date_range = st.date_input(
+            "Rentang tanggal",
+            value=(date_min, date_max),
+            min_value=date_min,
+            max_value=date_max,
+            key="explorer_date_range",
+        )
+
+    if isinstance(date_range, (tuple, list)) and len(date_range) == 2:
         start_date, end_date = date_range
     else:
         start_date = date_range
@@ -401,7 +739,28 @@ with tab_explorer:
 
     filtered = series[
         series["Date"].dt.date.between(start_date, end_date)
-    ]
+    ].copy()
+
+    filtered_high_low = high_low.copy()
+
+    # Filter tabel pasang-surut jika memiliki kolom tanggal yang dikenali.
+    date_column = next(
+        (
+            column
+            for column in filtered_high_low.columns
+            if column.lower() in ["date", "datetime", "waktu", "tanggal"]
+        ),
+        None,
+    )
+
+    if date_column is not None:
+        event_dates = pd.to_datetime(
+            filtered_high_low[date_column],
+            errors="coerce",
+        )
+        filtered_high_low = filtered_high_low[
+            event_dates.dt.date.between(start_date, end_date)
+        ]
 
     if start_date == end_date:
         st.caption(f"Menampilkan data tanggal {start_date:%d %B %Y}.")
@@ -411,104 +770,270 @@ with tab_explorer:
             f"sampai {end_date:%d %B %Y}."
         )
 
-    st.metric("Jumlah baris ditampilkan", f"{len(filtered):,}")
+    metric1, metric2, metric3 = st.columns(3)
+    metric1.metric("Data series", f"{len(filtered):,} baris")
+    metric2.metric("Data pasang-surut", f"{len(filtered_high_low):,} kejadian")
+    metric3.metric("Wilayah", selected_location)
 
-    st.dataframe(
-        filtered,
-        use_container_width=True,
-        hide_index=True,
+    data_tab, event_tab = st.tabs(
+        ["?? Data Series", "?? Pasang & Surut"]
     )
 
-    st.download_button(
-        "Unduh data historis CSV",
-        data=filtered.to_csv(index=False).encode("utf-8"),
-        file_name=f"tidecast_historis_{selected_location.lower()}.csv",
-        mime="text/csv",
-    )
+    with data_tab:
+        with st.container(border=True):
+            st.markdown(
+                '<p class="card-title">Data pengamatan muka air laut</p>'
+                '<p class="card-sub">Data historis sesuai rentang tanggal terpilih</p>',
+                unsafe_allow_html=True,
+            )
 
-    st.markdown("### Data pasang dan surut")
-    st.dataframe(high_low, use_container_width=True, hide_index=True)
+            st.dataframe(
+                filtered,
+                width="stretch",
+                hide_index=True,
+            )
+
+            st.download_button(
+                "Unduh Data Series CSV",
+                data=filtered.to_csv(index=False).encode("utf-8"),
+                file_name=(
+                    f"tidecast_series_{selected_location.lower()}_"
+                    f"{start_date}_{end_date}.csv"
+                ),
+                mime="text/csv",
+                key="download_series",
+            )
+
+    with event_tab:
+        with st.container(border=True):
+            st.markdown(
+                '<p class="card-title">Data kejadian pasang dan surut</p>'
+                '<p class="card-sub">Daftar titik ekstrem dari dataset historis</p>',
+                unsafe_allow_html=True,
+            )
+
+            st.dataframe(
+                filtered_high_low,
+                width="stretch",
+                hide_index=True,
+            )
+
+            st.download_button(
+                "Unduh Data Pasang & Surut CSV",
+                data=filtered_high_low.to_csv(index=False).encode("utf-8"),
+                file_name=(
+                    f"tidecast_pasangsuru_{selected_location.lower()}_"
+                    f"{start_date}_{end_date}.csv"
+                ),
+                mime="text/csv",
+                key="download_high_low",
+            )
+
 
 
 with tab_evaluation:
-    st.subheader("Model Evaluation")
-    st.write("Perbandingan konfigurasi regresi harmonik.")
+    st.markdown(
+        "Analisis performa konfigurasi regresi harmonik pada setiap wilayah."
+    )
 
     results = get_evaluation(selected_location)
 
-    st.dataframe(
-        results.style.format({
-            "MAE (m)": "{:.4f}",
-            "RMSE (m)": "{:.4f}",
-            "R2": "{:.4f}",
-        }),
-        use_container_width=True,
-        hide_index=True,
-    )
+    if results.empty:
+        st.warning("Belum ada hasil evaluasi untuk wilayah ini.")
+    else:
+        best_idx = results["RMSE (m)"].idxmin()
+        best_model = results.loc[best_idx]
+        best_r2 = results["R2"].max()
 
-    metric_chart = px.bar(
-        results,
-        x="Model",
-        y="RMSE (m)",
-        color_discrete_sequence=[CHART_COLORS["primary"]],
-        labels={"RMSE (m)": "RMSE (meter)"},
-    )
-    metric_chart.update_traces(
-        marker_line_width=0,
-        hovertemplate="%{x}<br>RMSE: %{y:.4f} m<extra></extra>",
-    )
-    metric_chart.update_layout(
-        showlegend=False,
-        bargap=0.45,
-    )
+        # Ringkasan performa model
+        metric1, metric2, metric3, metric4 = st.columns(4)
 
-    style_figure(metric_chart, height=350, unified_hover=False)
-    st.plotly_chart(
-        metric_chart,
-        width="stretch",
-        theme=None,
-        config=PLOT_CONFIG,
-    )
+        metric1.metric(
+            "Konfigurasi model",
+            f"{len(results)}",
+        )
+        metric2.metric(
+            "Model terbaik",
+            str(best_model["Model"]),
+        )
+        metric3.metric(
+            "RMSE terendah",
+            f"{best_model['RMSE (m)']:.4f} m",
+        )
+        metric4.metric(
+            "R? tertinggi",
+            f"{best_r2:.4f}",
+        )
 
-    st.caption(
-        "Evaluasi menggunakan pembagian kronologis 80% data latih "
-        "dan 20% data uji. Model produksi kemudian dilatih ulang "
-        "menggunakan seluruh data."
-    )
+        st.markdown("")
+
+        chart_col, table_col = st.columns([1, 1.25], gap="large")
+
+        with chart_col:
+            with st.container(border=True):
+                st.markdown(
+                    '<p class="card-title">Perbandingan RMSE</p>'
+                    '<p class="card-sub">Semakin rendah RMSE, semakin kecil kesalahan prediksi</p>',
+                    unsafe_allow_html=True,
+                )
+
+                metric_chart = px.bar(
+                    results.sort_values("RMSE (m)", ascending=True),
+                    x="Model",
+                    y="RMSE (m)",
+                    color_discrete_sequence=[CHART_COLORS["primary"]],
+                    labels={"RMSE (m)": "RMSE (meter)"},
+                )
+                metric_chart.update_traces(
+                    marker_line_width=0,
+                    hovertemplate=(
+                        "%{x}<br>RMSE: %{y:.4f} m<extra></extra>"
+                    ),
+                )
+                metric_chart.update_layout(
+                    showlegend=False,
+                    bargap=0.45,
+                )
+
+                style_figure(
+                    metric_chart,
+                    height=370,
+                    unified_hover=False,
+                )
+                st.plotly_chart(
+                    metric_chart,
+                    width="stretch",
+                    theme=None,
+                    config=PLOT_CONFIG,
+                )
+
+        with table_col:
+            with st.container(border=True):
+                st.markdown(
+                    '<p class="card-title">Detail evaluasi model</p>'
+                    '<p class="card-sub">Perbandingan seluruh metrik evaluasi</p>',
+                    unsafe_allow_html=True,
+                )
+
+                st.dataframe(
+                    results.style.format({
+                        "MAE (m)": "{:.4f}",
+                        "RMSE (m)": "{:.4f}",
+                        "R2": "{:.4f}",
+                    }),
+                    width="stretch",
+                    hide_index=True,
+                )
+
+                st.caption(
+                    f"Model dengan RMSE terendah: {best_model['Model']}."
+                )
+
+        st.info(
+            "Evaluasi menggunakan pembagian kronologis 80% data latih "
+            "dan 20% data uji. Model produksi kemudian dilatih ulang "
+            "menggunakan seluruh data."
+        )
+
 
 
 with tab_about:
-    st.subheader("Tentang TideCast AI")
+    st.markdown(
+        "Mengenal sistem, sumber data, dan pendekatan yang digunakan "
+        "dalam TideCast AI."
+    )
 
     st.markdown(
         """
-        **TideCast AI** merupakan aplikasi prediksi pasang surut laut
-        berbasis regresi harmonik.
+        <div class="hero">
+            <div class="hero-top">
+                <div>
+                    <h1>TideCast AI</h1>
+                    <p>
+                        Sistem prediksi pasang surut laut berbasis
+                        regresi harmonik untuk wilayah Kepulauan Riau.
+                    </p>
+                </div>
+                <div class="hero-badge">
+                    Artificial Intelligence ? UMRAH
+                </div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-        ### Wilayah
-        - Batam
-        - Tanjung Balai Karimun
-        - Natuna
+    st.markdown("### Cakupan pemantauan")
 
-        ### Sumber data
-        Data pasang surut BMKG periode 30 September sampai
-        30 November 2026 dengan interval 10 menit.
+    location_cols = st.columns(3)
+    locations_about = [
+        ("Batam", "Wilayah pemantauan pertama"),
+        ("Tanjung Balai Karimun", "Wilayah pemantauan kedua"),
+        ("Natuna", "Wilayah pemantauan ketiga"),
+    ]
 
-        ### Metodologi
-        Model menggunakan empat periode sinusoidal dan kosinusoidal
-        yang dipelajari menggunakan Ridge Regression.
+    for column, (name, description) in zip(
+        location_cols, locations_about
+    ):
+        with column:
+            with st.container(border=True):
+                st.markdown(f"**{name}**")
+                st.caption(description)
 
-        ### Evaluasi
-        Kinerja model diukur menggunakan MAE, RMSE, dan R² pada
-        pengujian kronologis.
+    st.markdown("### Sumber dan karakteristik data")
 
-        ### Batasan
-        Model merupakan pendekatan periodik sederhana. Model belum
-        memasukkan seluruh faktor meteorologi dan dinamika laut.
-        Hasil prediksi, terutama untuk 30 hari, perlu ditafsirkan
-        dengan memperhatikan keterbatasan tersebut.
+    data_col, method_col = st.columns(2, gap="large")
+
+    with data_col:
+        with st.container(border=True):
+            st.markdown("**Sumber data**")
+            st.markdown("Badan Meteorologi, Klimatologi, dan Geofisika (BMKG)")
+            st.markdown("**Periode pengamatan**")
+            st.markdown("30 September ? 30 November 2026")
+            st.markdown("**Interval data**")
+            st.markdown("10 menit")
+
+    with method_col:
+        with st.container(border=True):
+            st.markdown("**Metode prediksi**")
+            st.markdown("Regresi harmonik")
+            st.markdown("**Komponen periodik**")
+            st.markdown("Empat komponen sinusoidal dan kosinusoidal")
+            st.markdown("**Algoritma estimasi**")
+            st.markdown("Ridge Regression")
+
+    st.markdown("### Metodologi dan evaluasi")
+
+    st.markdown(
+        """
+        Model mempelajari pola periodik pasang surut melalui
+        empat komponen sinusoidal dan kosinusoidal yang diestimasi
+        menggunakan Ridge Regression.
+
+        Kinerja model dievaluasi menggunakan tiga metrik:
+        - **MAE:** rata-rata nilai absolut kesalahan prediksi.
+        - **RMSE:** ukuran kesalahan prediksi yang memberi penalti
+          lebih besar pada kesalahan yang tinggi.
+        - **R?:** ukuran kemampuan model menjelaskan variasi data.
         """
     )
 
-    st.markdown("---")
-    st.caption("TideCast AI · Artificial Intelligence Project · UMRAH")
+    st.info(
+        "Evaluasi menggunakan pembagian kronologis 80% data latih "
+        "dan 20% data uji. Model produksi dilatih ulang menggunakan "
+        "seluruh data."
+    )
+
+    st.markdown("### Batasan sistem")
+
+    st.warning(
+        "Model menggunakan pendekatan periodik sederhana dan belum "
+        "memasukkan seluruh faktor meteorologi maupun dinamika laut. "
+        "Hasil prediksi, terutama untuk periode 30 hari, perlu "
+        "ditafsirkan dengan memperhatikan keterbatasan tersebut."
+    )
+
+    st.divider()
+    st.caption(
+        "TideCast AI ? Artificial Intelligence Project ? Universitas Maritim Raja Ali Haji"
+    )
