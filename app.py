@@ -28,7 +28,7 @@ WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
 
 st.set_page_config(
     page_title="TideCast AI",
-    page_icon="Ã°Å¸Å’Å ",
+    page_icon="\U0001F30A",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -166,7 +166,7 @@ def render_prediction(location: str) -> None:
     with st.container(border=True, key="card_chart"):
         st.markdown(
             '<p class="card-title">Grafik prediksi</p>'
-            '<p class="card-sub">Ã¢â€“Â² pasang &nbsp;Ã‚Â·&nbsp; Ã¢â€“Â¼ surut &nbsp;Ã‚Â·&nbsp; waktu WIB</p>',
+            '<p class=card-sub>▲ pasang &nbsp;·&nbsp; ▼ surut &nbsp;·&nbsp; waktu WIB</p>',
             unsafe_allow_html=True,
         )
         st.plotly_chart(fig, width="stretch", theme=None, config=PLOT_CONFIG)
@@ -219,15 +219,14 @@ def render_prediction(location: str) -> None:
         f"({evaluation['train_rows']:,} train + "
         f"{evaluation['validation_rows']:,} validation), "
         f"kemudian diuji pada {evaluation['test_rows']:,} data "
-        f"({fmt_day(pd.Timestamp(evaluation['test_start']))} â€“ "
-        f"{fmt_day(pd.Timestamp(evaluation['test_end']))})."
+        f"({fmt_day(pd.Timestamp(evaluation['test_start']))} \u2013 {fmt_day(pd.Timestamp(evaluation['test_end']))})."
     )
 
     st.markdown("**Evaluasi pada Data Test**")
     metric1, metric2, metric3, metric4 = st.columns(4)
     metric1.metric("MAE", f"{evaluation['mae']:.4f} m")
     metric2.metric("RMSE", f"{evaluation['rmse']:.4f} m")
-    metric3.metric("RÂ²", f"{evaluation['r2']:.4f}")
+    metric3.metric("R\u00B2", f"{evaluation['r2']:.4f}")
     metric4.metric("NRMSE", f"{evaluation['nrmse']:.2f}%")
 
     st.caption(
@@ -281,7 +280,7 @@ def render_dataset(location: str) -> None:
     m2.metric("Kejadian pasang/surut", f"{len(filtered_hl):,}")
     m3.metric("Interval", "10 menit")
     st.caption(
-        f"Sumber: BMKG Ã‚Â· {location} Ã‚Â· data tersedia "
+        f"Sumber: BMKG \u00B7 {location} \u00B7 data tersedia "
         f"{fmt_day(pd.Timestamp(date_min))} sampai {fmt_day(pd.Timestamp(date_max))}. "
         "Model dilatih dari kolom MSL."
     )
@@ -428,7 +427,7 @@ def render_comparison(location: str) -> None:
     metric_cols = st.columns(3)
     metric_cols[0].metric("Polynomial MAE", f"{degree_metrics['mae']:.4f} m")
     metric_cols[1].metric("Polynomial RMSE", f"{degree_metrics['rmse']:.4f} m")
-    metric_cols[2].metric("Polynomial RÂ²", f"{degree_metrics['r2']:.4f}")
+    metric_cols[2].metric("Polynomial R\u00B2", f"{degree_metrics['r2']:.4f}")
 
     chart_rows = min(len(predictions), 432)
     chart_data = predictions.iloc[:chart_rows]
@@ -526,6 +525,16 @@ def render_comparison(location: str) -> None:
         f"pada data test. Keluarga Polynomial terbaik dipilih "
         f"berdasarkan Validation RMSE."
     )
+    st.markdown(
+        "- Linear Regression dan Polynomial hanya menangkap tren, sedangkan "
+        "pasang surut berosilasi periodik (sekitar 12,4 jam dan 24 jam), "
+        "sehingga keduanya sulit mengikuti pola gelombangnya.\n"
+        "- Model Harmonik memakai fitur sin/cos dengan periode konstituen "
+        "pasang surut, sehingga mampu mengikuti pola periodik tersebut.\n"
+        "- Pada slider, derajat polinomial yang tinggi cenderung overfit dan "
+        "tidak stabil saat diekstrapolasi ke data test."
+    )
+
     st.caption(
         "Interpretasi ini mengikuti metrik pada lokasi terpilih. "
         "Hasil slider Polynomial Degree merupakan eksplorasi pada data "
@@ -536,7 +545,7 @@ def render_comparison(location: str) -> None:
 load_css()
 
 st.markdown(
-    '<div class="app-title">Ã°Å¸Å’Å  TideCast AI</div>'
+    '<div class="app-title">\U0001F30A TideCast AI</div>'
     '<div class="app-sub">Prediksi pasang surut laut di Kepulauan Riau</div>',
     unsafe_allow_html=True,
 )

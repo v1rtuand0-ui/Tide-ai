@@ -1,7 +1,10 @@
-﻿.venv/
+.venv/
 __pycache__/
 *.py[cod]
 *$py.class
 .streamlit/secrets.toml
 .env
 .env.*
+*.bak
+*.bak2
+models/backup_*/
