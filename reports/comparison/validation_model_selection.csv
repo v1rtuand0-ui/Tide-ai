@@ -1,0 +1,73 @@
+﻿Lokasi,Kelompok Model,Model,Validation RMSE (m),Terpilih dalam Kelompok,Pemenang Validation Keseluruhan
+Batam,Dummy Regressor,Dummy Regressor,0.6759591167888775,True,False
+Batam,Linear Regression,Linear Regression,0.675207878496212,True,False
+Batam,Polynomial Regression D2,Polynomial Regression D2,0.6760168340101783,True,False
+Batam,Polynomial Regression D3,Polynomial Regression D3,0.6749949215034066,True,False
+Batam,Semidiurnal,Semidiurnal | alpha=0.01,0.48939558529362376,False,False
+Batam,Semidiurnal,Semidiurnal | alpha=0.1,0.48939033036930607,False,False
+Batam,Semidiurnal,Semidiurnal | alpha=1.0,0.4893378315477686,False,False
+Batam,Semidiurnal,Semidiurnal | alpha=10.0,0.4888178626797204,False,False
+Batam,Semidiurnal,Semidiurnal | alpha=100.0,0.48409800965393684,True,False
+Batam,Diurnal + Semidiurnal,Diurnal + Semidiurnal | alpha=0.01,0.384470752763043,False,False
+Batam,Diurnal + Semidiurnal,Diurnal + Semidiurnal | alpha=0.1,0.3844646260705403,False,False
+Batam,Diurnal + Semidiurnal,Diurnal + Semidiurnal | alpha=1.0,0.3844034298355597,False,False
+Batam,Diurnal + Semidiurnal,Diurnal + Semidiurnal | alpha=10.0,0.38379850643932184,False,False
+Batam,Diurnal + Semidiurnal,Diurnal + Semidiurnal | alpha=100.0,0.37842380285809063,True,False
+Batam,Empat Komponen Periodik,Empat Komponen Periodik | alpha=0.01,0.1765863134007015,False,False
+Batam,Empat Komponen Periodik,Empat Komponen Periodik | alpha=0.1,0.1765763645943329,False,False
+Batam,Empat Komponen Periodik,Empat Komponen Periodik | alpha=1.0,0.17647702439447616,False,False
+Batam,Empat Komponen Periodik,Empat Komponen Periodik | alpha=10.0,0.17549839479376256,False,False
+Batam,Empat Komponen Periodik,Empat Komponen Periodik | alpha=100.0,0.1671723244833227,True,False
+Batam,11 Komponen,11 Komponen | alpha=0.01,0.0675060799756005,True,True
+Batam,11 Komponen,11 Komponen | alpha=0.1,0.06751968120646142,False,False
+Batam,11 Komponen,11 Komponen | alpha=1.0,0.06765905320045819,False,False
+Batam,11 Komponen,11 Komponen | alpha=10.0,0.06935850642521132,False,False
+Batam,11 Komponen,11 Komponen | alpha=100.0,0.09820137497180667,False,False
+Karimun,Dummy Regressor,Dummy Regressor,0.6535234703794368,True,False
+Karimun,Linear Regression,Linear Regression,0.6529592664218103,True,False
+Karimun,Polynomial Regression D2,Polynomial Regression D2,0.6533416748777092,True,False
+Karimun,Polynomial Regression D3,Polynomial Regression D3,0.6527497390337884,True,False
+Karimun,Semidiurnal,Semidiurnal | alpha=0.01,0.4742894032159389,False,False
+Karimun,Semidiurnal,Semidiurnal | alpha=0.1,0.47428349728580327,False,False
+Karimun,Semidiurnal,Semidiurnal | alpha=1.0,0.4742244907246036,False,False
+Karimun,Semidiurnal,Semidiurnal | alpha=10.0,0.4736396761775059,False,False
+Karimun,Semidiurnal,Semidiurnal | alpha=100.0,0.4682943788389642,True,False
+Karimun,Diurnal + Semidiurnal,Diurnal + Semidiurnal | alpha=0.01,0.3895377764945268,False,False
+Karimun,Diurnal + Semidiurnal,Diurnal + Semidiurnal | alpha=0.1,0.38953153377758243,False,False
+Karimun,Diurnal + Semidiurnal,Diurnal + Semidiurnal | alpha=1.0,0.38946917319754437,False,False
+Karimun,Diurnal + Semidiurnal,Diurnal + Semidiurnal | alpha=10.0,0.38885219837013063,False,False
+Karimun,Diurnal + Semidiurnal,Diurnal + Semidiurnal | alpha=100.0,0.38331825006922016,True,False
+Karimun,Empat Komponen Periodik,Empat Komponen Periodik | alpha=0.01,0.21081283867623557,False,False
+Karimun,Empat Komponen Periodik,Empat Komponen Periodik | alpha=0.1,0.21080537616303247,False,False
+Karimun,Empat Komponen Periodik,Empat Komponen Periodik | alpha=1.0,0.21073087143610175,False,False
+Karimun,Empat Komponen Periodik,Empat Komponen Periodik | alpha=10.0,0.2099978314603503,False,False
+Karimun,Empat Komponen Periodik,Empat Komponen Periodik | alpha=100.0,0.20383361599746477,True,False
+Karimun,11 Komponen,11 Komponen | alpha=0.01,0.10004231038209756,True,True
+Karimun,11 Komponen,11 Komponen | alpha=0.1,0.10006715507059566,False,False
+Karimun,11 Komponen,11 Komponen | alpha=1.0,0.1003171086098043,False,False
+Karimun,11 Komponen,11 Komponen | alpha=10.0,0.10294964253436277,False,False
+Karimun,11 Komponen,11 Komponen | alpha=100.0,0.1328727274388725,False,False
+Natuna,Dummy Regressor,Dummy Regressor,0.43428132085447335,True,False
+Natuna,Linear Regression,Linear Regression,0.4342498205269339,True,False
+Natuna,Polynomial Regression D2,Polynomial Regression D2,0.4352979442983909,True,False
+Natuna,Polynomial Regression D3,Polynomial Regression D3,0.440413858440267,True,False
+Natuna,Semidiurnal,Semidiurnal | alpha=0.01,0.4046767872277608,False,False
+Natuna,Semidiurnal,Semidiurnal | alpha=0.1,0.40467581434650696,False,False
+Natuna,Semidiurnal,Semidiurnal | alpha=1.0,0.4046660943845426,False,False
+Natuna,Semidiurnal,Semidiurnal | alpha=10.0,0.4045697753146052,False,False
+Natuna,Semidiurnal,Semidiurnal | alpha=100.0,0.4036903145015993,True,False
+Natuna,Diurnal + Semidiurnal,Diurnal + Semidiurnal | alpha=0.01,0.2210211422618924,True,False
+Natuna,Diurnal + Semidiurnal,Diurnal + Semidiurnal | alpha=0.1,0.2210213274563394,False,False
+Natuna,Diurnal + Semidiurnal,Diurnal + Semidiurnal | alpha=1.0,0.22102320702713846,False,False
+Natuna,Diurnal + Semidiurnal,Diurnal + Semidiurnal | alpha=10.0,0.22104474732301854,False,False
+Natuna,Diurnal + Semidiurnal,Diurnal + Semidiurnal | alpha=100.0,0.2215172336219287,False,False
+Natuna,Empat Komponen Periodik,Empat Komponen Periodik | alpha=0.01,0.10942920891935438,False,False
+Natuna,Empat Komponen Periodik,Empat Komponen Periodik | alpha=0.1,0.10942593809043256,False,False
+Natuna,Empat Komponen Periodik,Empat Komponen Periodik | alpha=1.0,0.10939332064586799,False,False
+Natuna,Empat Komponen Periodik,Empat Komponen Periodik | alpha=10.0,0.10907620155366682,False,False
+Natuna,Empat Komponen Periodik,Empat Komponen Periodik | alpha=100.0,0.10677917118136125,True,False
+Natuna,11 Komponen,11 Komponen | alpha=0.01,0.05316592044792623,False,False
+Natuna,11 Komponen,11 Komponen | alpha=0.1,0.05314773987615354,False,False
+Natuna,11 Komponen,11 Komponen | alpha=1.0,0.0529698025997113,False,False
+Natuna,11 Komponen,11 Komponen | alpha=10.0,0.05156271983847085,True,True
+Natuna,11 Komponen,11 Komponen | alpha=100.0,0.05943911679362795,False,False
