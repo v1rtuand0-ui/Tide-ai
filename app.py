@@ -1,10 +1,11 @@
-from pathlib import Path
+﻿from pathlib import Path
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 from src.data_loader import DATA_DIRS, load_location_data
+from src.comparison import load_comparison_data, polynomial_degree_comparison
 from src.forecast_summary import find_tide_extremes
 from src.predict import (
     FORECAST_OPTIONS,
@@ -27,7 +28,7 @@ WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
 
 st.set_page_config(
     page_title="TideCast AI",
-    page_icon="🌊",
+    page_icon="ðŸŒŠ",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -165,7 +166,7 @@ def render_prediction(location: str) -> None:
     with st.container(border=True, key="card_chart"):
         st.markdown(
             '<p class="card-title">Grafik prediksi</p>'
-            '<p class="card-sub">▲ pasang &nbsp;·&nbsp; ▼ surut &nbsp;·&nbsp; waktu WIB</p>',
+            '<p class="card-sub">â–² pasang &nbsp;Â·&nbsp; â–¼ surut &nbsp;Â·&nbsp; waktu WIB</p>',
             unsafe_allow_html=True,
         )
         st.plotly_chart(fig, width="stretch", theme=None, config=PLOT_CONFIG)
@@ -199,14 +200,37 @@ def render_prediction(location: str) -> None:
             mime="text/csv",
         )
 
-    # --- Catatan akurasi (diambil dari artefak model, bukan teks tetap) ---
+    # --- Informasi model dan evaluasi ---
     evaluation = artifact["evaluation"]
+
+    st.markdown("**Informasi Model**")
+    info1, info2, info3 = st.columns(3)
+    info1.metric("Model", artifact["model_name"])
+    info2.metric("Komponen", f"{len(artifact['periods'])}")
+    info3.metric("Alpha Ridge", f"{artifact['alpha']:g}")
+
     st.caption(
-        f"Model: {artifact['model_name']} · RMSE {evaluation['rmse']:.3f} m · "
-        f"R² {evaluation['r2']:.3f} (diuji pada 20% data terakhir) · "
-        f"dilatih dengan data hingga {fmt_day(pd.Timestamp(artifact['trained_until']))}. "
+        f"Periode pelatihan: "
+        f"{fmt_day(pd.Timestamp(artifact['trained_from']))} – "
+        f"{fmt_day(pd.Timestamp(artifact['trained_until']))} · "
+        f"{evaluation['train_rows']:,} train + "
+        f"{evaluation['validation_rows']:,} validation · "
+        f"{evaluation['test_rows']:,} test."
+    )
+
+    st.markdown("**Evaluasi pada Data Test**")
+    metric1, metric2, metric3, metric4 = st.columns(4)
+    metric1.metric("MAE", f"{evaluation['mae']:.4f} m")
+    metric2.metric("RMSE", f"{evaluation['rmse']:.4f} m")
+    metric3.metric("R²", f"{evaluation['r2']:.4f}")
+    metric4.metric("NRMSE", f"{evaluation['nrmse']:.2f}%")
+
+    st.caption(
+        "Pembagian data kronologis: 70% train, 15% validation, "
+        "dan 15% test. Pemilihan konfigurasi model dilakukan berdasarkan "
+        "validation, sedangkan metrik di atas dihitung pada test. "
         "Prediksi hanya memakai pola periodik waktu, tanpa faktor cuaca, "
-        "jadi anggap sebagai estimasi."
+        "sehingga hasilnya merupakan estimasi."
     )
 
 
@@ -252,7 +276,7 @@ def render_dataset(location: str) -> None:
     m2.metric("Kejadian pasang/surut", f"{len(filtered_hl):,}")
     m3.metric("Interval", "10 menit")
     st.caption(
-        f"Sumber: BMKG · {location} · data tersedia "
+        f"Sumber: BMKG Â· {location} Â· data tersedia "
         f"{fmt_day(pd.Timestamp(date_min))} sampai {fmt_day(pd.Timestamp(date_max))}. "
         "Model dilatih dari kolom MSL."
     )
@@ -303,12 +327,167 @@ def render_dataset(location: str) -> None:
 
 
 # --------------------------------------------------------------------------
+
+# --------------------------------------------------------------------------
+# Perbandingan Model
+# --------------------------------------------------------------------------
+def render_comparison(location: str) -> None:
+    st.subheader("Evaluasi Perbandingan Model")
+    st.caption(
+        "Seluruh model menggunakan pembagian data kronologis "
+        "70% train, 15% validation, dan 15% test."
+    )
+
+    try:
+        metrics, predictions, train_validation, test, metadata = (
+            load_comparison_data(location)
+        )
+    except Exception as exc:
+        st.error(f"Gagal memuat perbandingan model: {exc}")
+        return
+
+    st.markdown("**Ringkasan pembagian data**")
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Train", f"{metadata['train_rows']:,} baris")
+    c2.metric("Validation", f"{metadata['validation_rows']:,} baris")
+    c3.metric("Test", f"{metadata['test_rows']:,} baris")
+
+    st.caption(
+        f"Data train: {fmt_day(pd.Timestamp(metadata['train_start']))} "
+        f"sampai {fmt_day(pd.Timestamp(metadata['train_end']))}. "
+        f"Pengujian: {fmt_day(pd.Timestamp(metadata['test_start']))} "
+        f"sampai {fmt_day(pd.Timestamp(metadata['test_end']))}."
+    )
+
+    st.markdown("**Tabel metrik pada data test**")
+    display_metrics = metrics.drop(
+        columns=["Validation RMSE (m)"],
+        errors="ignore",
+    ).copy()
+    for column in ["MAE (m)", "RMSE (m)", "R2", "NRMSE (%)"]:
+        display_metrics[column] = display_metrics[column].round(4)
+
+    st.dataframe(
+        display_metrics,
+        width="stretch",
+        hide_index=True,
+    )
+
+    polynomial_rows = metrics[
+        metrics["Kelompok Model"].str.startswith("Polynomial Regression")
+    ]
+    if polynomial_rows.empty:
+        st.warning("Model Polynomial tidak ditemukan.")
+        return
+
+    best_polynomial_family = polynomial_rows.loc[
+        polynomial_rows["Validation RMSE (m)"].idxmin(),
+        "Kelompok Model",
+    ]
+
+    required_columns = [
+        "Aktual",
+        "Linear Regression",
+        best_polynomial_family,
+        "11 Komponen",
+    ]
+    missing_columns = [
+        column for column in required_columns
+        if column not in predictions.columns
+    ]
+    if missing_columns:
+        st.error(f"Kolom prediksi belum tersedia: {missing_columns}")
+        return
+
+    st.markdown("**Grafik aktual vs prediksi**")
+    degree = st.slider(
+        "Polynomial Degree",
+        min_value=1,
+        max_value=10,
+        value=3,
+        step=1,
+        help="Eksplorasi pengaruh derajat Polynomial pada data test. Jangan gunakan hasil test untuk memilih model atau tuning hyperparameter; evaluasi test final harus dilakukan setelah model ditetapkan.",
+        key=f"comparison_degree_{location}",
+    )
+
+    try:
+        degree_predictions, degree_metrics = polynomial_degree_comparison(
+            train_validation,
+            test,
+            degree,
+        )
+    except Exception as exc:
+        st.error(f"Gagal menghitung Polynomial Degree {degree}: {exc}")
+        return
+
+    metric_cols = st.columns(3)
+    metric_cols[0].metric("Polynomial MAE", f"{degree_metrics['mae']:.4f} m")
+    metric_cols[1].metric("Polynomial RMSE", f"{degree_metrics['rmse']:.4f} m")
+    metric_cols[2].metric("Polynomial R²", f"{degree_metrics['r2']:.4f}")
+
+    chart_rows = min(len(predictions), 432)
+    chart_data = predictions.iloc[:chart_rows]
+
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=chart_data["Date"],
+        y=chart_data["Aktual"],
+        name="Aktual",
+        mode="lines",
+        line=dict(color="#172033", width=2),
+    ))
+    fig.add_trace(go.Scatter(
+        x=chart_data["Date"],
+        y=chart_data["Linear Regression"],
+        name="Linear Regression",
+        mode="lines",
+        line=dict(color="#E8833A", width=1.5),
+    ))
+    fig.add_trace(go.Scatter(
+        x=chart_data["Date"],
+        y=chart_data[best_polynomial_family],
+        name=f"Polynomial terbaik ({best_polynomial_family})",
+        mode="lines",
+        line=dict(color="#8E63CE", width=1.5),
+    ))
+    fig.add_trace(go.Scatter(
+        x=chart_data["Date"],
+        y=chart_data["11 Komponen"],
+        name="Harmonik 11 Komponen",
+        mode="lines",
+        line=dict(color="#0E9AA7", width=1.7),
+    ))
+    fig.add_trace(go.Scatter(
+        x=chart_data["Date"],
+        y=degree_predictions[:chart_rows],
+        name=f"Polynomial Degree {degree}",
+        mode="lines",
+        line=dict(color="#D1495B", width=1.5, dash="dash"),
+    ))
+
+    fig.update_layout(
+        showlegend=True,
+        legend=dict(orientation="h", y=-0.25),
+    )
+    fig.update_xaxes(title_text="Waktu", tickformat="%d/%m %H:%M")
+    fig.update_yaxes(title_text="Ketinggian MSL (m)")
+    style_figure(fig, height=470)
+    fig.update_layout(showlegend=True, legend=dict(orientation="h", y=-0.25))
+    st.plotly_chart(fig, width="stretch", theme=None, config=PLOT_CONFIG)
+
+    st.caption(
+        f"Grafik menampilkan {chart_rows} titik pertama dari data test "
+        f"untuk memudahkan pembacaan. Polynomial terbaik berdasarkan "
+        f"validation adalah {best_polynomial_family}. "
+        "Metrik slider dihitung pada seluruh data test."
+    )
+
 # Halaman
 # --------------------------------------------------------------------------
 load_css()
 
 st.markdown(
-    '<div class="app-title">🌊 TideCast AI</div>'
+    '<div class="app-title">ðŸŒŠ TideCast AI</div>'
     '<div class="app-sub">Prediksi pasang surut laut di Kepulauan Riau</div>',
     unsafe_allow_html=True,
 )
@@ -320,10 +499,21 @@ selected_location = st.radio(
     key="location",
 )
 
-tab_prediction, tab_dataset = st.tabs(["Prediksi", "Dataset"])
+tab_prediction, tab_dataset, tab_comparison = st.tabs(
+    ["Prediksi", "Dataset", "Perbandingan Model"]
+)
 
 with tab_prediction:
     render_prediction(selected_location)
 
 with tab_dataset:
     render_dataset(selected_location)
+
+with tab_comparison:
+    render_comparison(selected_location)
+
+
+
+
+
+
