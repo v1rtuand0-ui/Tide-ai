@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -28,7 +28,7 @@ WEEKDAYS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"]
 
 st.set_page_config(
     page_title="TideCast AI",
-    page_icon="ðŸŒŠ",
+    page_icon="Ã°Å¸Å’Å ",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -166,7 +166,7 @@ def render_prediction(location: str) -> None:
     with st.container(border=True, key="card_chart"):
         st.markdown(
             '<p class="card-title">Grafik prediksi</p>'
-            '<p class="card-sub">â–² pasang &nbsp;Â·&nbsp; â–¼ surut &nbsp;Â·&nbsp; waktu WIB</p>',
+            '<p class="card-sub">Ã¢â€“Â² pasang &nbsp;Ã‚Â·&nbsp; Ã¢â€“Â¼ surut &nbsp;Ã‚Â·&nbsp; waktu WIB</p>',
             unsafe_allow_html=True,
         )
         st.plotly_chart(fig, width="stretch", theme=None, config=PLOT_CONFIG)
@@ -210,19 +210,24 @@ def render_prediction(location: str) -> None:
     info3.metric("Alpha Ridge", f"{artifact['alpha']:g}")
 
     st.caption(
-        f"Periode pelatihan: "
-        f"{fmt_day(pd.Timestamp(artifact['trained_from']))} – "
-        f"{fmt_day(pd.Timestamp(artifact['trained_until']))} · "
-        f"{evaluation['train_rows']:,} train + "
-        f"{evaluation['validation_rows']:,} validation · "
-        f"{evaluation['test_rows']:,} test."
+        f"Model produksi dilatih menggunakan seluruh data "
+        f"({artifact['training_rows']:,} baris), dari "
+        f"{fmt_day(pd.Timestamp(artifact['trained_from']))} sampai "
+        f"{fmt_day(pd.Timestamp(artifact['trained_until']))}. "
+        f"Evaluasi menggunakan model yang dilatih sampai "
+        f"{fmt_day(pd.Timestamp(evaluation['fit_end']))} "
+        f"({evaluation['train_rows']:,} train + "
+        f"{evaluation['validation_rows']:,} validation), "
+        f"kemudian diuji pada {evaluation['test_rows']:,} data "
+        f"({fmt_day(pd.Timestamp(evaluation['test_start']))} â€“ "
+        f"{fmt_day(pd.Timestamp(evaluation['test_end']))})."
     )
 
     st.markdown("**Evaluasi pada Data Test**")
     metric1, metric2, metric3, metric4 = st.columns(4)
     metric1.metric("MAE", f"{evaluation['mae']:.4f} m")
     metric2.metric("RMSE", f"{evaluation['rmse']:.4f} m")
-    metric3.metric("R²", f"{evaluation['r2']:.4f}")
+    metric3.metric("RÂ²", f"{evaluation['r2']:.4f}")
     metric4.metric("NRMSE", f"{evaluation['nrmse']:.2f}%")
 
     st.caption(
@@ -276,7 +281,7 @@ def render_dataset(location: str) -> None:
     m2.metric("Kejadian pasang/surut", f"{len(filtered_hl):,}")
     m3.metric("Interval", "10 menit")
     st.caption(
-        f"Sumber: BMKG Â· {location} Â· data tersedia "
+        f"Sumber: BMKG Ã‚Â· {location} Ã‚Â· data tersedia "
         f"{fmt_day(pd.Timestamp(date_min))} sampai {fmt_day(pd.Timestamp(date_max))}. "
         "Model dilatih dari kolom MSL."
     )
@@ -423,7 +428,7 @@ def render_comparison(location: str) -> None:
     metric_cols = st.columns(3)
     metric_cols[0].metric("Polynomial MAE", f"{degree_metrics['mae']:.4f} m")
     metric_cols[1].metric("Polynomial RMSE", f"{degree_metrics['rmse']:.4f} m")
-    metric_cols[2].metric("Polynomial R²", f"{degree_metrics['r2']:.4f}")
+    metric_cols[2].metric("Polynomial RÂ²", f"{degree_metrics['r2']:.4f}")
 
     chart_rows = min(len(predictions), 432)
     chart_data = predictions.iloc[:chart_rows]
@@ -482,12 +487,56 @@ def render_comparison(location: str) -> None:
         "Metrik slider dihitung pada seluruh data test."
     )
 
+    st.markdown("**Interpretasi otomatis**")
+
+    best_row = metrics.iloc[0]
+    linear_row = metrics.loc[
+        metrics["Kelompok Model"] == "Linear Regression"
+    ].iloc[0]
+    polynomial_row = metrics.loc[
+        metrics["Kelompok Model"] == best_polynomial_family
+    ].iloc[0]
+
+    linear_status = (
+        "belum mengungguli baseline prediksi rata-rata"
+        if linear_row["R2"] <= 0
+        else "sudah mengungguli baseline prediksi rata-rata"
+    )
+    polynomial_status = (
+        "belum mengungguli baseline prediksi rata-rata"
+        if polynomial_row["R2"] <= 0
+        else "sudah mengungguli baseline prediksi rata-rata"
+    )
+
+    st.markdown(
+        f"- Model dengan RMSE test terendah adalah "
+        f"**{best_row['Kelompok Model']}**, dengan MAE "
+        f"{best_row['MAE (m)']:.4f} m, RMSE "
+        f"{best_row['RMSE (m)']:.4f} m, dan R² "
+        f"{best_row['R2']:.4f}."
+    )
+    st.markdown(
+        f"- **Linear Regression** memiliki R² "
+        f"{linear_row['R2']:.4f}, sehingga {linear_status} "
+        f"pada data test."
+    )
+    st.markdown(
+        f"- **{best_polynomial_family}** memiliki R² "
+        f"{polynomial_row['R2']:.4f}, sehingga {polynomial_status} "
+        f"pada data test. Keluarga Polynomial terbaik dipilih "
+        f"berdasarkan Validation RMSE."
+    )
+    st.caption(
+        "Interpretasi ini mengikuti metrik pada lokasi terpilih. "
+        "Hasil slider Polynomial Degree merupakan eksplorasi pada data "
+        "test, bukan dasar pemilihan model final."
+    )
 # Halaman
 # --------------------------------------------------------------------------
 load_css()
 
 st.markdown(
-    '<div class="app-title">ðŸŒŠ TideCast AI</div>'
+    '<div class="app-title">Ã°Å¸Å’Å  TideCast AI</div>'
     '<div class="app-sub">Prediksi pasang surut laut di Kepulauan Riau</div>',
     unsafe_allow_html=True,
 )

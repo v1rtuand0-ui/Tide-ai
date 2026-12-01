@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 
 import joblib
 import numpy as np
@@ -107,15 +107,21 @@ def train_final_models():
             if training_range > 0 else float("nan")
         )
 
+        # Model produksi: fit ulang menggunakan seluruh data setelah evaluasi.
+        X_full = create_harmonic_features(
+            df["Date"], best["periods"], reference_time
+        )
+        production_model = Ridge(alpha=best["alpha"])
+        production_model.fit(X_full, df["MSL"].to_numpy())
         artifact = {
             "location": location,
             "model_name": best["model_name"],
-            "model": final_model,
+            "model": production_model,
             "periods": best["periods"],
             "reference_time": reference_time,
-            "trained_from": train_validation["Date"].iloc[0],
-            "trained_until": train_validation["Date"].iloc[-1],
-            "training_rows": len(train_validation),
+            "trained_from": df["Date"].iloc[0],
+            "trained_until": df["Date"].iloc[-1],
+            "training_rows": len(df),
             "target": "MSL",
             "unit": "m",
             "frequency_minutes": 10,
@@ -129,6 +135,7 @@ def train_final_models():
                 "validation_rows": len(validation),
                 "test_rows": len(test),
                 "validation_rmse": best["validation_rmse"],
+                "fit_end": train_validation["Date"].iloc[-1],
                 "test_start": test["Date"].iloc[0],
                 "test_end": test["Date"].iloc[-1],
                 "mae": mae,
