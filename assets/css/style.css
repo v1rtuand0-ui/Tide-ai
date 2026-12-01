@@ -1,7 +1,7 @@
 /* TideCast AI - gaya minimal, melengkapi tema di .streamlit/config.toml */
 
 .block-container {
-    padding-top: 2rem;
+    padding-top: 5rem !important;
     padding-bottom: 3rem;
     max-width: 1100px;
 }
