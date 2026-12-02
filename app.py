@@ -17,8 +17,9 @@ from src.predict import (
 
 ROOT = Path(__file__).resolve().parent
 LOCATIONS = list(LOCATION_FILES)
+NAV_ITEMS = ["Prediksi", "Dataset", "Perbandingan Model"]
 
-PRIMARY = "#3B6FE0"
+PRIMARY = "#2563C8"
 HIGH_COLOR = "#0E9AA7"
 LOW_COLOR = "#E8833A"
 
@@ -77,12 +78,13 @@ def style_figure(fig: go.Figure, height: int = 400) -> go.Figure:
         margin=dict(l=8, r=8, t=16, b=8),
         hovermode="closest",
         showlegend=False,
-        font=dict(size=13, color="#172033"),
+        font=dict(family="Roboto, Segoe UI, sans-serif", size=13, color="#3B4358"),
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#FFFFFF",
+        hoverlabel=dict(bgcolor="#1F2A44", font=dict(color="#FFFFFF")),
     )
-    fig.update_xaxes(showgrid=False, automargin=True)
-    fig.update_yaxes(gridcolor="#F0F2F6", zeroline=False, automargin=True)
+    fig.update_xaxes(showgrid=False, automargin=True, linecolor="#E8ECF4")
+    fig.update_yaxes(gridcolor="#EEF1F7", zeroline=False, automargin=True)
     return fig
 
 
@@ -90,15 +92,150 @@ PLOT_CONFIG = {"displaylogo": False, "displayModeBar": "hover"}
 
 
 # --------------------------------------------------------------------------
-# Tab 1: Prediksi
+# Elemen tampilan (HTML)
 # --------------------------------------------------------------------------
-def render_prediction(location: str) -> None:
-    horizon = st.radio(
-        "Periode prediksi",
-        list(FORECAST_OPTIONS),
-        horizontal=True,
-        key="horizon",
+ICON_WAVE = (
+    '<path d="M2 9c2.5-3 5-3 7.5 0s5 3 7.5 0 3-2 5-1"/>'
+    '<path d="M2 16c2.5-3 5-3 7.5 0s5 3 7.5 0 3-2 5-1"/>'
+)
+ICON_DB = (
+    '<ellipse cx="12" cy="5" rx="8" ry="3"/>'
+    '<path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/>'
+    '<path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'
+)
+ICON_BARS = '<path d="M5 21V11M12 21V3M19 21V8"/>'
+ICON_UP = '<path d="M12 19V5M6 11l6-6 6 6"/>'
+ICON_DOWN = '<path d="M12 5v14M6 13l6 6 6-6"/>'
+ICON_DOC = '<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h3"/>'
+ICON_CLOCK = '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+PAGE_ICONS = {
+    "Prediksi": ICON_WAVE,
+    "Dataset": ICON_DB,
+    "Perbandingan Model": ICON_BARS,
+}
+
+
+def svg(path: str, size: int = 20, stroke: float = 2) -> str:
+    return (
+        f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" '
+        f'stroke="currentColor" stroke-width="{stroke}" stroke-linecap="round" '
+        f'stroke-linejoin="round" aria-hidden="true">{path}</svg>'
     )
+
+
+def section(title: str, right: str = "") -> None:
+    extra = f"<em>{right}</em>" if right else ""
+    st.markdown(
+        f'<div class="sec"><span>{title}</span>{extra}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def fmt_delta(minutes: int) -> str:
+    if minutes < 1:
+        return "sekarang"
+    if minutes < 60:
+        return f"dalam {minutes} mnt"
+    if minutes < 1440:
+        return f"dalam {minutes // 60} j {minutes % 60} mnt"
+    return f"dalam {minutes // 1440} hr {(minutes % 1440) // 60} j"
+
+
+def try_model(location: str) -> dict | None:
+    try:
+        return get_model(location)
+    except Exception:  # elemen dekoratif tidak boleh menjatuhkan halaman
+        return None
+
+
+def topbar_html(location: str) -> str:
+    now = now_wib()
+    return (
+        '<div class="topbar">'
+        f'<div class="brand">{svg(ICON_WAVE, 30, 2.2)}<span>TideCast AI</span></div>'
+        f'<div class="status-pill">{svg(ICON_CLOCK, 18)}'
+        f'<b>{location}</b><span>{fmt_day(now)}, {now:%H:%M} WIB</span></div>'
+        '<div class="who"><span>Kepulauan Riau</span>'
+        f'<span class="avatar">{location[:1]}</span></div>'
+        '</div>'
+    )
+
+
+def page_head_html(page: str) -> str:
+    return (
+        '<div class="page-head">'
+        f'<div class="page-title">{page}</div>'
+        f'<div class="page-icon">{svg(PAGE_ICONS[page], 20)}</div>'
+        '</div>'
+    )
+
+
+def sidebar_details_html(artifact: dict | None) -> str:
+    if artifact is None:
+        return ""
+    ev = artifact["evaluation"]
+    r2 = float(ev["r2"])
+    total = ev["train_rows"] + ev["validation_rows"] + ev["test_rows"]
+    fit_share = (ev["train_rows"] + ev["validation_rows"]) / total if total else 0
+    r2_width = max(0.0, min(r2, 1.0)) * 100
+    return (
+        '<div class="side-details">'
+        '<div class="side-title">Detail model</div>'
+        f'<div class="meter"><div class="meter-head">{svg(ICON_WAVE, 20)}<span>Akurasi</span></div>'
+        f'<div class="bar"><i style="width:{r2_width:.1f}%"></i></div>'
+        f'<small>R² {r2:.4f} dari 1</small></div>'
+        f'<div class="meter"><div class="meter-head">{svg(ICON_DB, 20)}<span>Data latih</span></div>'
+        f'<div class="bar"><i style="width:{fit_share * 100:.1f}%"></i></div>'
+        f'<small>{artifact["training_rows"]:,} baris, {fit_share * 100:.0f}% untuk latih dan validasi</small></div>'
+        '<div class="side-foot">Sumber data: BMKG</div>'
+        '</div>'
+    )
+
+
+def model_card_html(artifact: dict | None, location: str) -> str:
+    if artifact is None:
+        return ""
+    return (
+        '<div class="doc-card">'
+        f'<div class="doc-top">{svg(ICON_DOC, 18)}'
+        f'<div class="doc-title">Model {artifact["model_name"]}<br>{location}</div></div>'
+        f'<span class="doc-dot">{location[:1]}</span>'
+        '<div class="doc-meta"><small>Terakhir dilatih</small>'
+        f'<span>{fmt_short(pd.Timestamp(artifact["trained_until"]))}</span></div>'
+        '</div>'
+    )
+
+
+def schedule_table_html(events: pd.DataFrame, origin: pd.Timestamp) -> str:
+    rows = []
+    for i, (ts, kind, height) in enumerate(
+        zip(events["Waktu"], events["Jenis"], events["Tinggi (m)"])
+    ):
+        is_high = kind == "Pasang"
+        minutes = int((ts - origin).total_seconds() // 60)
+        rows.append(
+            f'<tr class="{"is-next" if i == 0 else ""}">'
+            f'<td><div class="kind"><span class="chip {"high" if is_high else "low"}">'
+            f'{svg(ICON_UP if is_high else ICON_DOWN, 14, 2.6)}</span>{kind}</div></td>'
+            f'<td>{fmt_day(ts)}</td>'
+            f'<td>{ts:%H:%M}</td>'
+            f'<td class="num">{height:.3f} m</td>'
+            f'<td class="dim">{fmt_delta(minutes)}</td>'
+            '</tr>'
+        )
+    # satu baris tanpa newline/indentasi supaya tidak dibaca sebagai blok kode markdown
+    return (
+        '<div class="files-wrap"><table class="files"><thead><tr>'
+        '<th>Kondisi</th><th>Tanggal</th><th>Jam (WIB)</th>'
+        '<th class="num">Tinggi</th><th>Waktu</th>'
+        '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>'
+    )
+
+
+# --------------------------------------------------------------------------
+# Halaman 1: Prediksi
+# --------------------------------------------------------------------------
+def render_prediction(location: str, horizon: str) -> None:
     days = FORECAST_OPTIONS[horizon]
 
     try:
@@ -115,13 +252,14 @@ def render_prediction(location: str) -> None:
     lows = events[events["Jenis"] == "Surut"]
 
     # --- Ringkasan ---
+    section("Ringkasan", f"periode {horizon.lower()}")
     col_high, col_low, col_range = st.columns(3)
 
-    for column, title, subset, card_key in (
-        (col_high, "Pasang berikutnya", highs, "card_next_high"),
-        (col_low, "Surut berikutnya", lows, "card_next_low"),
+    for column, title, subset, tile_key in (
+        (col_high, "Pasang berikutnya", highs, "tile_next_high"),
+        (col_low, "Surut berikutnya", lows, "tile_next_low"),
     ):
-        with column, st.container(border=True, key=card_key):
+        with column, st.container(border=True, key=tile_key):
             if subset.empty:
                 st.metric(title, "-")
                 st.caption("Tidak ada dalam periode ini")
@@ -131,7 +269,7 @@ def render_prediction(location: str) -> None:
                 st.caption(fmt_short(first["Waktu"]))
 
     values = forecast["Prediksi MSL (m)"]
-    with col_range, st.container(border=True, key="card_range"):
+    with col_range, st.container(border=True, key="tile_range"):
         st.metric("Rentang ketinggian", f"{values.max() - values.min():.2f} m")
         st.caption(f"Terendah {values.min():.2f} m, tertinggi {values.max():.2f} m")
 
@@ -141,7 +279,7 @@ def render_prediction(location: str) -> None:
         x=forecast["Waktu"],
         y=values,
         mode="lines",
-        line=dict(color=PRIMARY, width=2),
+        line=dict(color=PRIMARY, width=2.4),
         hovertemplate="%{x|%d/%m/%Y %H:%M}<br>%{y:.3f} m<extra></extra>",
     ))
     for subset, name, color, symbol in (
@@ -163,47 +301,35 @@ def render_prediction(location: str) -> None:
     fig.update_yaxes(title_text="Ketinggian (m)")
     style_figure(fig, height=400)
 
+    section("Grafik prediksi", "▲ pasang &nbsp; ▼ surut &nbsp; waktu WIB")
     with st.container(border=True, key="card_chart"):
-        st.markdown(
-            '<p class="card-title">Grafik prediksi</p>'
-            '<p class=card-sub>▲ pasang &nbsp;·&nbsp; ▼ surut &nbsp;·&nbsp; waktu WIB</p>',
-            unsafe_allow_html=True,
-        )
         st.plotly_chart(fig, width="stretch", theme=None, config=PLOT_CONFIG)
 
     # --- Jadwal ---
-    with st.container(border=True, key="card_schedule"):
+    section(
+        "Jadwal pasang surut",
+        f'{fmt_short(forecast["Waktu"].iloc[0])} sampai '
+        f'{fmt_short(forecast["Waktu"].iloc[-1])} WIB',
+    )
+    if events.empty:
+        st.caption("Belum ada titik pasang/surut pada periode ini.")
+    else:
         st.markdown(
-            '<p class="card-title">Jadwal pasang surut</p>'
-            f'<p class="card-sub">{fmt_short(forecast["Waktu"].iloc[0])} sampai '
-            f'{fmt_short(forecast["Waktu"].iloc[-1])} WIB</p>',
+            schedule_table_html(events, forecast["Waktu"].iloc[0]),
             unsafe_allow_html=True,
         )
 
-        if events.empty:
-            st.caption("Belum ada titik pasang/surut pada periode ini.")
-        else:
-            table = pd.DataFrame({
-                "Tanggal": events["Waktu"].map(fmt_day),
-                "Jam": events["Waktu"].dt.strftime("%H:%M"),
-                "Kondisi": events["Jenis"],
-                "Tinggi (m)": events["Tinggi (m)"].round(3),
-            })
-            # tinggi mengikuti jumlah baris (maks. 300 px) agar tidak ada baris kosong
-            table_height = min(300, 38 + 35 * len(table))
-            st.dataframe(table, width="stretch", hide_index=True, height=table_height)
-
-        st.download_button(
-            "Unduh prediksi (CSV)",
-            data=forecast.to_csv(index=False).encode("utf-8"),
-            file_name=f"tidecast_{location.lower()}_{days}_hari.csv",
-            mime="text/csv",
-        )
+    st.download_button(
+        "Unduh prediksi (CSV)",
+        data=forecast.to_csv(index=False).encode("utf-8"),
+        file_name=f"tidecast_{location.lower()}_{days}_hari.csv",
+        mime="text/csv",
+    )
 
     # --- Informasi model dan evaluasi ---
     evaluation = artifact["evaluation"]
 
-    st.markdown("**Informasi Model**")
+    section("Informasi model")
     info1, info2, info3 = st.columns(3)
     info1.metric("Model", artifact["model_name"])
     info2.metric("Komponen", f"{len(artifact['periods'])}")
@@ -222,7 +348,7 @@ def render_prediction(location: str) -> None:
         f"({fmt_day(pd.Timestamp(evaluation['test_start']))} \u2013 {fmt_day(pd.Timestamp(evaluation['test_end']))})."
     )
 
-    st.markdown("**Evaluasi pada Data Test**")
+    section("Evaluasi pada data test")
     metric1, metric2, metric3, metric4 = st.columns(4)
     metric1.metric("MAE", f"{evaluation['mae']:.4f} m")
     metric2.metric("RMSE", f"{evaluation['rmse']:.4f} m")
@@ -239,7 +365,7 @@ def render_prediction(location: str) -> None:
 
 
 # --------------------------------------------------------------------------
-# Tab 2: Dataset
+# Halaman 2: Dataset
 # --------------------------------------------------------------------------
 def render_dataset(location: str) -> None:
     try:
@@ -256,6 +382,7 @@ def render_dataset(location: str) -> None:
     date_min = series["Date"].min().date()
     date_max = series["Date"].max().date()
 
+    section(f"Dataset {location}")
     date_range = st.date_input(
         "Rentang tanggal",
         value=(date_min, date_max),
@@ -305,13 +432,14 @@ def render_dataset(location: str) -> None:
             x=plot_df.index,
             y=plot_df.values,
             mode="lines",
-            line=dict(color=PRIMARY, width=1.6),
+            line=dict(color=PRIMARY, width=1.8),
             hovertemplate="%{x|%d/%m/%Y %H:%M}<br>%{y:.3f} m<extra></extra>",
         ))
         fig.update_xaxes(tickformat="%d/%m")
         fig.update_yaxes(title_text="MSL (m)")
         style_figure(fig, height=300)
-        st.plotly_chart(fig, width="stretch", theme=None, config=PLOT_CONFIG)
+        with st.container(border=True, key="card_chart"):
+            st.plotly_chart(fig, width="stretch", theme=None, config=PLOT_CONFIG)
 
         table, file_part = filtered, "series"
     else:
@@ -331,12 +459,10 @@ def render_dataset(location: str) -> None:
 
 
 # --------------------------------------------------------------------------
-
-# --------------------------------------------------------------------------
-# Perbandingan Model
+# Halaman 3: Perbandingan Model
 # --------------------------------------------------------------------------
 def render_comparison(location: str) -> None:
-    st.subheader("Evaluasi Perbandingan Model")
+    section("Evaluasi perbandingan model")
     st.caption(
         "Seluruh model menggunakan pembagian data kronologis "
         "70% train, 15% validation, dan 15% test."
@@ -350,7 +476,7 @@ def render_comparison(location: str) -> None:
         st.error(f"Gagal memuat perbandingan model: {exc}")
         return
 
-    st.markdown("**Ringkasan pembagian data**")
+    section("Ringkasan pembagian data")
     c1, c2, c3 = st.columns(3)
     c1.metric("Train", f"{metadata['train_rows']:,} baris")
     c2.metric("Validation", f"{metadata['validation_rows']:,} baris")
@@ -363,7 +489,7 @@ def render_comparison(location: str) -> None:
         f"sampai {fmt_day(pd.Timestamp(metadata['test_end']))}."
     )
 
-    st.markdown("**Tabel metrik pada data test**")
+    section("Tabel metrik pada data test")
     display_metrics = metrics.drop(
         columns=["Validation RMSE (m)"],
         errors="ignore",
@@ -403,7 +529,7 @@ def render_comparison(location: str) -> None:
         st.error(f"Kolom prediksi belum tersedia: {missing_columns}")
         return
 
-    st.markdown("**Grafik aktual vs prediksi**")
+    section("Grafik aktual vs prediksi")
     degree = st.slider(
         "Polynomial Degree",
         min_value=1,
@@ -438,7 +564,7 @@ def render_comparison(location: str) -> None:
         y=chart_data["Aktual"],
         name="Aktual",
         mode="lines",
-        line=dict(color="#172033", width=2),
+        line=dict(color="#1F2A44", width=2),
     ))
     fig.add_trace(go.Scatter(
         x=chart_data["Date"],
@@ -469,15 +595,12 @@ def render_comparison(location: str) -> None:
         line=dict(color="#D1495B", width=1.5, dash="dash"),
     ))
 
-    fig.update_layout(
-        showlegend=True,
-        legend=dict(orientation="h", y=-0.25),
-    )
     fig.update_xaxes(title_text="Waktu", tickformat="%d/%m %H:%M")
     fig.update_yaxes(title_text="Ketinggian MSL (m)")
     style_figure(fig, height=470)
     fig.update_layout(showlegend=True, legend=dict(orientation="h", y=-0.25))
-    st.plotly_chart(fig, width="stretch", theme=None, config=PLOT_CONFIG)
+    with st.container(border=True, key="card_chart"):
+        st.plotly_chart(fig, width="stretch", theme=None, config=PLOT_CONFIG)
 
     st.caption(
         f"Grafik menampilkan {chart_rows} titik pertama dari data test "
@@ -486,7 +609,7 @@ def render_comparison(location: str) -> None:
         "Metrik slider dihitung pada seluruh data test."
     )
 
-    st.markdown("**Interpretasi otomatis**")
+    section("Interpretasi otomatis")
 
     best_row = metrics.iloc[0]
     linear_row = metrics.loc[
@@ -540,38 +663,70 @@ def render_comparison(location: str) -> None:
         "Hasil slider Polynomial Degree merupakan eksplorasi pada data "
         "test, bukan dasar pemilihan model final."
     )
-# Halaman
+
+
+# --------------------------------------------------------------------------
+# Halaman utama
 # --------------------------------------------------------------------------
 load_css()
 
-st.markdown(
-    '<div class="app-title">\U0001F30A TideCast AI</div>'
-    '<div class="app-sub">Prediksi pasang surut laut di Kepulauan Riau</div>',
-    unsafe_allow_html=True,
-)
+# Nilai widget dibaca dari session_state karena sidebar & top bar digambar
+# sebelum widget lokasi di kolom konten.
+location = st.session_state.get("location", LOCATIONS[0])
+if location not in LOCATIONS:
+    location = LOCATIONS[0]
+artifact_now = try_model(location)
 
-selected_location = st.radio(
-    "Lokasi",
-    LOCATIONS,
-    horizontal=True,
-    key="location",
-)
+st.markdown(topbar_html(location), unsafe_allow_html=True)
 
-tab_prediction, tab_dataset, tab_comparison = st.tabs(
-    ["Prediksi", "Dataset", "Perbandingan Model"]
-)
+side_col, main_col = st.columns([1, 3.6], gap="small")
 
-with tab_prediction:
-    render_prediction(selected_location)
+# --- Sidebar biru ---
+with side_col, st.container(key="sidebar"):
+    if st.button("Perbarui prediksi", key="refresh", width="stretch"):
+        get_forecast.clear()  # paksa hitung ulang dari waktu sekarang
+    page = st.radio(
+        "Navigasi",
+        NAV_ITEMS,
+        key="nav",
+        label_visibility="collapsed",
+    )
+    st.markdown(sidebar_details_html(artifact_now), unsafe_allow_html=True)
 
-with tab_dataset:
-    render_dataset(selected_location)
+# --- Konten ---
+with main_col, st.container(key="content"):
+    head_left, head_right = st.columns([1, 1], vertical_alignment="center")
+    head_left.markdown(page_head_html(page), unsafe_allow_html=True)
 
-with tab_comparison:
-    render_comparison(selected_location)
+    horizon = list(FORECAST_OPTIONS)[0]
+    if page == "Prediksi":
+        with head_right:
+            horizon = st.radio(
+                "Periode prediksi",
+                list(FORECAST_OPTIONS),
+                horizontal=True,
+                key="horizon",
+                label_visibility="collapsed",
+            )
 
+    st.markdown('<div class="divider"></div>', unsafe_allow_html=True)
 
+    section("Lokasi stasiun")
+    cards_col, model_col = st.columns([3, 1])
+    with cards_col:
+        st.radio(
+            "Lokasi",
+            LOCATIONS,
+            horizontal=True,
+            key="location",
+            label_visibility="collapsed",
+        )
+    with model_col:
+        st.markdown(model_card_html(artifact_now, location), unsafe_allow_html=True)
 
-
-
-
+    if page == "Prediksi":
+        render_prediction(location, horizon)
+    elif page == "Dataset":
+        render_dataset(location)
+    else:
+        render_comparison(location)
