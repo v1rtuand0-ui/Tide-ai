@@ -71,6 +71,15 @@ def get_dataset(location: str):
     return load_location_data(location)
 
 
+def toggle_menu() -> None:
+    """Buka/tutup drawer menu (hanya terlihat di layar kecil)."""
+    st.session_state["menu_open"] = not st.session_state.get("menu_open", False)
+
+
+def close_menu() -> None:
+    st.session_state["menu_open"] = False
+
+
 def style_figure(fig: go.Figure, height: int = 400) -> go.Figure:
     fig.update_layout(
         template="plotly_white",
@@ -148,10 +157,11 @@ def try_model(location: str) -> dict | None:
         return None
 
 
-def topbar_html(location: str) -> str:
+def topbar_html(location: str, menu_open: bool = False) -> str:
     now = now_wib()
+    state = " menu-open" if menu_open else ""
     return (
-        '<div class="topbar">'
+        f'<div class="topbar{state}">'
         f'<div class="brand">{svg(ICON_WAVE, 30, 2.2)}<span>TideCast AI</span></div>'
         f'<div class="status-pill">{svg(ICON_CLOCK, 18)}'
         f'<b>{location}</b><span>{fmt_day(now)}, {now:%H:%M} WIB</span></div>'
@@ -677,19 +687,30 @@ if location not in LOCATIONS:
     location = LOCATIONS[0]
 artifact_now = try_model(location)
 
-st.markdown(topbar_html(location), unsafe_allow_html=True)
+menu_open = st.session_state.get("menu_open", False)
+st.markdown(topbar_html(location, menu_open), unsafe_allow_html=True)
+
+# Tombol hamburger + scrim untuk drawer menu. Di desktop keduanya disembunyikan CSS.
+with st.container(key="menu_toggle"):
+    st.button("Menu", key="menu_btn", on_click=toggle_menu)
+if menu_open:
+    with st.container(key="menu_scrim"):
+        st.button("Tutup menu", key="menu_scrim_btn", on_click=close_menu)
 
 side_col, main_col = st.columns([1, 3.6], gap="small")
 
 # --- Sidebar biru ---
 with side_col, st.container(key="sidebar"):
-    if st.button("Perbarui prediksi", key="refresh", width="stretch"):
+    if st.button(
+        "Perbarui prediksi", key="refresh", width="stretch", on_click=close_menu
+    ):
         get_forecast.clear()  # paksa hitung ulang dari waktu sekarang
     page = st.radio(
         "Navigasi",
         NAV_ITEMS,
         key="nav",
         label_visibility="collapsed",
+        on_change=close_menu,
     )
     st.markdown(sidebar_details_html(artifact_now), unsafe_allow_html=True)
 
