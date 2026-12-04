@@ -708,11 +708,53 @@ footer { display: none !important; }
     .page-title { font-size: 1.6rem; }
 }
 
+/* ---------- Ponsel: judul, pilihan periode, spasi ---------- */
+@media (max-width: 640px) {
+    .page-head { gap: 0.6rem; }
+    .page-title { font-size: 1.4rem; }
+    .page-icon { width: 30px; height: 30px; border-radius: 9px; }
+    .page-icon svg { width: 17px; height: 17px; }
+
+    /* segmented control periode: kecil, rapat, di tengah, dan diberi jarak dari judul */
+    .st-key-horizon {
+        display: flex;
+        justify-content: center;
+        width: 100% !important;
+        margin-top: 1.1rem;
+    }
+    .st-key-horizon [data-testid="stRadio"] { width: 100%; }
+    .st-key-horizon [data-testid="stRadioGroup"] {
+        display: flex;
+        width: fit-content;
+        margin-inline: auto;
+        gap: 0;
+        padding: 3px;
+    }
+    .st-key-horizon label[data-testid="stRadioOption"] { padding: 0.22rem 0.6rem; }
+    .st-key-horizon label[data-testid="stRadioOption"] p { font-size: 0.68rem; }
+
+    /* garis pemisah dirapatkan ke "Lokasi stasiun" */
+    .divider { margin: -0.6rem 0 -0.65rem; }
+}
+
 @media (max-width: 560px) {
-    .st-key-location [data-testid="stRadioGroup"] { gap: 0.55rem; }
-    .st-key-location label[data-testid="stRadioOption"] { height: 84px; padding: 0.8rem 0.8rem; }
-    .st-key-location label[data-testid="stRadioOption"] p { font-size: 0.95rem; }
+    /* kartu lokasi: lebih kecil, tab map ikut dikecilkan */
+    .st-key-location [data-testid="stRadioGroup"] { gap: 0.5rem; }
+    .st-key-location [data-testid="stRadioGroup"] > div { padding-top: 10px; }
+    .st-key-location label[data-testid="stRadioOption"] {
+        height: 58px;
+        padding: 0.55rem 0.7rem;
+        border-radius: 0 14px 14px 14px;
+    }
+    .st-key-location label[data-testid="stRadioOption"]::before {
+        top: -10px;
+        width: 50px; height: 22px;
+        border-radius: 14px 0 0 0;
+    }
+    .st-key-location label[data-testid="stRadioOption"] p {
+        font-size: 0.82rem;
+        justify-content: flex-end;
+    }
     .st-key-location label[data-testid="stRadioOption"] p::before,
     .st-key-location label[data-testid="stRadioOption"]::after { display: none; }
-    .st-key-location label[data-testid="stRadioOption"] p { justify-content: flex-end; }
 }
