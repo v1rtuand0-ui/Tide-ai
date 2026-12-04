@@ -13,8 +13,8 @@
     --faint: #A9B3C5;
     --soft: #F1F4FA;
     --line: #E8ECF4;
-    --high: #0E9AA7;
-    --low: #E8833A;
+    --high: #2563C8;
+    --low: #1F2A44;
 }
 
 /* ---------- Latar & bingkai ---------- */
@@ -513,11 +513,27 @@ footer { display: none !important; }
 }
 [class*="st-key-tile_"] [data-testid="stMetric"] { background: none; padding: 0; border-radius: 0; }
 
-.st-key-card_chart {
+.st-key-card_chart,
+.st-key-card_chart_desktop,
+.st-key-card_chart_mobile {
     background: #FFFFFF;
     border: 1px solid var(--line) !important;
     border-radius: 22px;
     padding: 0.4rem 0.6rem;
+}
+
+/* grafik: versi desktop (tinggi 400) dan versi ponsel (lebih pendek); salah satu disembunyikan.
+   Pembungkus ikut disembunyikan supaya tidak menyisakan jarak kosong. */
+@media (min-width: 641px) {
+    .st-key-card_chart_mobile,
+    [data-testid="stLayoutWrapper"]:has(> .st-key-card_chart_mobile),
+    [data-testid="stElementContainer"]:has(> .st-key-card_chart_mobile) { display: none !important; }
+}
+@media (max-width: 640px) {
+    .st-key-card_chart_desktop,
+    [data-testid="stLayoutWrapper"]:has(> .st-key-card_chart_desktop),
+    [data-testid="stElementContainer"]:has(> .st-key-card_chart_desktop) { display: none !important; }
+    .st-key-card_chart_mobile { padding: 0.25rem 0.35rem; border-radius: 18px; }
 }
 
 [data-testid="stCaptionContainer"],
@@ -554,15 +570,24 @@ footer { display: none !important; }
 .files tbody tr:hover td:last-child,
 .files tbody tr.is-next td:last-child { border-radius: 0 12px 12px 0; }
 .files .kind { display: flex; align-items: center; gap: 0.75rem; font-weight: 500; }
+/* chip lembut: latar pastel + ikon berwarna, selaras dengan kartu ringkasan */
 .chip {
-    width: 24px; height: 24px;
-    border-radius: 7px;
+    width: 32px; height: 32px;
+    border-radius: 11px;
     display: grid;
     place-items: center;
-    color: #FFFFFF;
+    flex: none;
 }
-.chip.high { background: var(--high); }
-.chip.low { background: var(--low); }
+.chip.high {
+    background: #DCE8FB;
+    color: var(--blue);
+    box-shadow: inset 0 0 0 1px rgba(37, 99, 200, 0.28);
+}
+.chip.low {
+    background: #E8EBF3;
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px rgba(31, 42, 68, 0.2);
+}
 .files td.dim { color: var(--muted); }
 
 /* ---------- Tombol, input ---------- */

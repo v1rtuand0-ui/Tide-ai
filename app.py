@@ -20,8 +20,8 @@ LOCATIONS = list(LOCATION_FILES)
 NAV_ITEMS = ["Prediksi", "Dataset", "Perbandingan Model"]
 
 PRIMARY = "#2563C8"
-HIGH_COLOR = "#0E9AA7"
-LOW_COLOR = "#E8833A"
+HIGH_COLOR = "#1D4FA8"
+LOW_COLOR = "#1F2A44"
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
           "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
@@ -113,8 +113,10 @@ ICON_DB = (
     '<path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'
 )
 ICON_BARS = '<path d="M5 21V11M12 21V3M19 21V8"/>'
-ICON_UP = '<path d="M12 19V5M6 11l6-6 6 6"/>'
-ICON_DOWN = '<path d="M12 5v14M6 13l6 6 6-6"/>'
+# Pasang / surut: panah di atas garis gelombang (muka air naik / turun)
+ICON_WATER = '<path d="M3 19c1.5-1.4 3-1.4 4.5 0s3 1.4 4.5 0 3-1.4 4.5 0 3 1.4 4.5 0"/>'
+ICON_HIGH = ICON_WATER + '<path d="M12 13V4M8.5 7.5 12 4l3.5 3.5"/>'
+ICON_LOW = ICON_WATER + '<path d="M12 4v9M8.5 9.5 12 13l3.5-3.5"/>'
 ICON_DOC = '<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h3"/>'
 ICON_CLOCK = '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
 PAGE_ICONS = {
@@ -226,7 +228,7 @@ def schedule_table_html(events: pd.DataFrame, origin: pd.Timestamp) -> str:
         rows.append(
             f'<tr class="{"is-next" if i == 0 else ""}">'
             f'<td><div class="kind"><span class="chip {"high" if is_high else "low"}">'
-            f'{svg(ICON_UP if is_high else ICON_DOWN, 14, 2.6)}</span>{kind}</div></td>'
+            f'{svg(ICON_HIGH if is_high else ICON_LOW, 18, 2)}</span>{kind}</div></td>'
             f'<td>{fmt_day(ts)}</td>'
             f'<td>{ts:%H:%M}</td>'
             f'<td class="num">{height:.3f} m</td>'
@@ -240,6 +242,61 @@ def schedule_table_html(events: pd.DataFrame, origin: pd.Timestamp) -> str:
         '<th class="num">Tinggi</th><th>Waktu</th>'
         '</tr></thead><tbody>' + "".join(rows) + '</tbody></table></div>'
     )
+
+
+def build_tide_figure(
+    forecast: pd.DataFrame,
+    highs: pd.DataFrame,
+    lows: pd.DataFrame,
+    days: int,
+    compact: bool = False,
+) -> go.Figure:
+    """Grafik prediksi. compact=True: versi ponsel (pendek, tanpa judul sumbu)."""
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=forecast["Waktu"],
+        y=forecast["Prediksi MSL (m)"],
+        mode="lines",
+        line=dict(color=PRIMARY, width=2.2 if compact else 2.4),
+        hovertemplate="%{x|%d/%m/%Y %H:%M}<br>%{y:.3f} m<extra></extra>",
+    ))
+    for subset, name, color, symbol in (
+        (highs, "Pasang", HIGH_COLOR, "triangle-up"),
+        (lows, "Surut", LOW_COLOR, "triangle-down"),
+    ):
+        if not subset.empty:
+            if compact:
+                size = 8 if days <= 3 else 6
+            else:
+                size = 10 if days <= 3 else 7
+            fig.add_trace(go.Scatter(
+                x=subset["Waktu"],
+                y=subset["Tinggi (m)"],
+                mode="markers",
+                marker=dict(
+                    color=color,
+                    size=size,
+                    symbol=symbol,
+                    line=dict(color="#FFFFFF", width=1.5),
+                ),
+                hovertemplate=(
+                    f"{name}<br>%{{x|%d/%m/%Y %H:%M}}"
+                    "<br>%{y:.3f} m<extra></extra>"
+                ),
+            ))
+    fig.update_xaxes(tickformat="%H:%M" if days == 1 else "%d/%m")
+
+    if not compact:
+        fig.update_yaxes(title_text="Ketinggian (m)")
+        return style_figure(fig, height=400)
+
+    # ponsel: pendek, margin rapat, satuan meter di label sumbu (bukan judul
+    # sumbu yang memakan lebar), dan tanpa drag supaya halaman tetap mudah di-scroll.
+    style_figure(fig, height=240)
+    fig.update_layout(margin=dict(l=4, r=10, t=8, b=4), dragmode=False)
+    fig.update_xaxes(tickfont=dict(size=11), fixedrange=True)
+    fig.update_yaxes(ticksuffix=" m", tickfont=dict(size=11), fixedrange=True)
+    return fig
 
 
 # --------------------------------------------------------------------------
@@ -284,36 +341,20 @@ def render_prediction(location: str, horizon: str) -> None:
         st.caption(f"Terendah {values.min():.2f} m, tertinggi {values.max():.2f} m")
 
     # --- Grafik ---
-    fig = go.Figure()
-    fig.add_trace(go.Scatter(
-        x=forecast["Waktu"],
-        y=values,
-        mode="lines",
-        line=dict(color=PRIMARY, width=2.4),
-        hovertemplate="%{x|%d/%m/%Y %H:%M}<br>%{y:.3f} m<extra></extra>",
-    ))
-    for subset, name, color, symbol in (
-        (highs, "Pasang", HIGH_COLOR, "triangle-up"),
-        (lows, "Surut", LOW_COLOR, "triangle-down"),
-    ):
-        if not subset.empty:
-            fig.add_trace(go.Scatter(
-                x=subset["Waktu"],
-                y=subset["Tinggi (m)"],
-                mode="markers",
-                marker=dict(color=color, size=10 if days <= 3 else 7, symbol=symbol),
-                hovertemplate=(
-                    f"{name}<br>%{{x|%d/%m/%Y %H:%M}}"
-                    "<br>%{y:.3f} m<extra></extra>"
-                ),
-            ))
-    fig.update_xaxes(tickformat="%H:%M" if days == 1 else "%d/%m")
-    fig.update_yaxes(title_text="Ketinggian (m)")
-    style_figure(fig, height=400)
-
+    # Dua versi grafik dirender; CSS (style.css) memilih mana yang tampil menurut
+    # lebar layar: versi desktop (tinggi 400) atau versi ponsel yang lebih pendek.
     section("Grafik prediksi", "▲ pasang &nbsp; ▼ surut &nbsp; waktu WIB")
-    with st.container(border=True, key="card_chart"):
-        st.plotly_chart(fig, width="stretch", theme=None, config=PLOT_CONFIG)
+    with st.container(border=True, key="card_chart_desktop"):
+        st.plotly_chart(
+            build_tide_figure(forecast, highs, lows, days),
+            width="stretch", theme=None, config=PLOT_CONFIG,
+        )
+    with st.container(border=True, key="card_chart_mobile"):
+        st.plotly_chart(
+            build_tide_figure(forecast, highs, lows, days, compact=True),
+            width="stretch", theme=None,
+            config={**PLOT_CONFIG, "displayModeBar": False},
+        )
 
     # --- Jadwal ---
     section(
