@@ -358,7 +358,10 @@ footer { display: none !important; }
 }
 .st-key-horizon label[data-testid="stRadioOption"][data-selected="true"] { background: var(--blue); }
 .st-key-horizon label[data-testid="stRadioOption"][data-selected="true"] p { color: #FFFFFF; }
-.st-key-horizon label[data-testid="stRadioOption"]:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
+/* tanpa cincin fokus: status terpilih sudah jelas dari warna biru, dan cincin itu muncul-hilang tergantung fokus */
+.st-key-horizon label[data-testid="stRadioOption"],
+.st-key-horizon label[data-testid="stRadioOption"]:has(input:focus),
+.st-key-horizon label[data-testid="stRadioOption"]:has(input:focus-visible) { outline: none; box-shadow: none; }
 
 /* ---------- Quick access: kartu lokasi berbentuk map ---------- */
 .st-key-location,
